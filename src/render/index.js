@@ -11,7 +11,8 @@ import { atlasFor, balance, drawText, lineHeight, measure, supports, textBox, wr
 
 export const ATTRIBUTION = 'Data by Coingecko API';
 export const CREDIT = 'Data by Coingecko API · Transactions read on Solana';
-const HOW = 'One line per token, from its first pool to its last transaction. One turn is 24 hours, clockwise from the top. Brighter means more transactions that minute.';
+// How to read the poster; a day whose trade ends are not read yet ends its lines at the newest transaction.
+const how = (trade) => `One line per token, from its first pool to its ${trade ? 'last trade' : 'newest transaction so far'}. One turn is 24 hours, clockwise from the top. Brighter means more transactions that minute.`;
 // The note on births that were not read: the how-to and credit styles, a little brighter (same atlases).
 const NOTE = Object.freeze({ poster: { ...TEXT.posterHow, alpha: 0.84 }, side: { ...TEXT.sideCredit, alpha: 0.8 } });
 // Poster trail labels keep this far from the image's edges (px), like the hour labels at 06:00 and 18:00.
@@ -54,12 +55,35 @@ export function duration(min) {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
-/** The median in words: "under a minute", "1 minute", "37 minutes", "2.5 hours". */
+// Under ten, one decimal ("2.7", "2" for 2.0); whole numbers from ten up.
+const tenths = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v)));
+
+/**
+ * The median in words, as the page says it (public/findings.js fmtDur): "50 seconds" under two
+ * minutes (3 at least: the model keeps tenths of a minute), "2.7 minutes" under ten, "37 minutes",
+ * "2.5 hours", "12 hours".
+ */
 export function medianText(min) {
-  if (!(min >= 1)) return 'under a minute';
-  if (min < 90) { const m = Math.round(min); return m === 1 ? '1 minute' : `${m} minutes`; }
-  return `${(min / 60).toFixed(1)} hours`;
+  if (!Number.isFinite(min) || min < 0) return '';
+  if (min < 2) return `${Math.max(3, Math.round(min * 60))} seconds`;
+  if (min < 90) return `${tenths(min)} minutes`;
+  return `${tenths(min / 60)} hours`;
 }
+
+/**
+ * Whether the model's lines end at trades (src/ends.js), as public/findings.js tradeEnds says: a
+ * finished day, or a day in progress whose read pools nearly all have their trade end (stats.ends).
+ * Until then a line ends at the token's newest transaction. A model without stats.ends is taken as
+ * it is.
+ */
+export function tradeEnds(model) {
+  const e = model?.stats?.ends;
+  if (!model || model.complete !== false || !e) return true;
+  return Number.isFinite(e.pools) && e.readPools > 0 && e.pools >= 0.9 * e.readPools;
+}
+
+/** "traded", or "had a transaction" where the lines do not end at trades yet. */
+const did = (model) => (tradeEnds(model) ? 'traded' : 'had a transaction');
 
 const PICTO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍︎️⃣]/gu;
 
@@ -299,7 +323,7 @@ export function posterLayout(model, names) {
   texts.push(...lede);
   const sub = [];
   if (Number.isFinite(st.medianMin)) sub.push(`Half went quiet within ${medianText(st.medianMin)}.`);
-  if (Number.isFinite(st.pastMidnight) && !until) sub.push(`${fmtInt(st.pastMidnight)} had a transaction ${afterMidnight(st)}.`);
+  if (Number.isFinite(st.pastMidnight) && !until) sub.push(`${fmtInt(st.pastMidnight)} ${did(model)} ${afterMidnight(st)}.`);
   // One sentence to a line (a long one wraps), clear of the credit line: the last give way first.
   const subBase = lede[lede.length - 1].y + L.subGap;
   while (sub.length) {
@@ -321,14 +345,14 @@ export function posterLayout(model, names) {
   const named = !labelled ? '' : labelled === 1
     ? ` One of the busiest tokens is named${counted ? ', with its transactions that day' : ''}.`
     : ` ${word[0].toUpperCase()}${word.slice(1)} of the busiest tokens are named${counted === labelled ? ', with their transactions that day' : ''}.`;
-  const how = linesAt(balance(HOW + named, TEXT.posterHow, rightW), TEXT.posterHow, rightX, howTop);
-  texts.push(...how);
+  const howLines = linesAt(balance(how(tradeEnds(model)) + named, TEXT.posterHow, rightW), TEXT.posterHow, rightX, howTop);
+  texts.push(...howLines);
   // What was not read (births in a gap, tokens without a read yet): under how to read it, a little
   // brighter, one sentence to a line, never dropped.
   const notes = [gapsText(model)];
   if (Number.isFinite(st.read) && st.read < born) notes.push(`${fmtInt(st.read)} of ${fmtInt(born)} tokens ${until ? 'read so far' : 'were read'}.`);
   const noteLines = notes.filter(Boolean).flatMap((s) => wrap(s, NOTE.poster, rightW));
-  if (noteLines.length) texts.push(...linesAt(noteLines, NOTE.poster, rightX, how[how.length - 1].y + 1.5 * lineHeight(TEXT.posterHow)));
+  if (noteLines.length) texts.push(...linesAt(noteLines, NOTE.poster, rightX, howLines[howLines.length - 1].y + 1.5 * lineHeight(TEXT.posterHow)));
 
   texts.push(textBox(CREDIT, TEXT.posterCredit, L.margin, L.creditBaseline));
   return { kind: 'poster', W, H, g, texts, marks };
@@ -358,7 +382,7 @@ export function ogLayout(model) {
   // One finding: how fast most went quiet, else how many kept going past midnight.
   let finding = null;
   if (Number.isFinite(st.medianMin)) finding = `Half went quiet within ${medianText(st.medianMin)}.`;
-  else if (Number.isFinite(st.pastMidnight) && !until) finding = `${fmtInt(st.pastMidnight)} had a transaction ${afterMidnight(st)}.`;
+  else if (Number.isFinite(st.pastMidnight) && !until) finding = `${fmtInt(st.pastMidnight)} ${did(model)} ${afterMidnight(st)}.`;
   const found = finding ? linesAt(balance(finding, TEXT.sideFinding, colW), TEXT.sideFinding, S.column, lede[lede.length - 1].y + S.findingGap) : [];
   // Births that were not read, just above the credit. The note qualifies the big number, so when
   // the two do not fit, the finding gives way.
@@ -377,10 +401,10 @@ export function ogLayout(model) {
 /**
  * The facts of token i as label/value pairs, from the day model and, when given, the token's
  * details (the /api/token payload; only pools[].full is used). Each names what is measured:
- * - Last transaction: its newest transaction of the day, or "after midnight" for a token with a
- *   transaction in the window after midnight (SPEC 6a/6b: the day holds no later time, and a
- *   later signature in older reads can be the burn).
- * - First to last: from its birth to that transaction; to midnight with "+" for one after midnight.
+ * - Last trade: its last trade of the day, or "after midnight" for a token that traded in the
+ *   window after midnight (SPEC 6a/6b: the day holds no later time, and a later signature in older
+ *   reads can be the burn). "Newest transaction" on a day whose trade ends are not read yet.
+ * - First to last: from its birth to that trade; to midnight with "+" for one after midnight.
  * - Transactions: its count of the day, with "+" when a pool read stopped early (cappedOf; when
  *   that is unknown, from 1,000 up, since a read of 1,000 signatures is a floor).
  * - Moved to PumpSwap: "after midnight" for a move the day model caps at midnight.
@@ -388,14 +412,15 @@ export function ogLayout(model) {
 export function tokenFacts(model, i, detail = null) {
   const born = model.born[i], end = model.end[i];
   const facts = [{ label: 'Born', value: `${hhmm(born)} UTC` }];
-  if (!(end >= 0)) facts.push({ label: 'Last transaction', value: 'not read yet' });
+  const lastLabel = tradeEnds(model) ? 'Last trade' : 'Newest transaction';
+  if (!(end >= 0)) facts.push({ label: lastLabel, value: 'not read yet' });
   else {
     const past = model.past[i] === 1 || model.past[i] === true;
     const last = past ? 'after midnight' : `${hhmm(end)} UTC`;
     const span = past ? `${duration((TENTHS_PER_DAY - born) / 10)}+` : duration((end - born) / 10);
     const capped = cappedOf(model, i, detail);
     const tx = model.tx[i];
-    facts.push({ label: 'Last transaction', value: last });
+    facts.push({ label: lastLabel, value: last });
     facts.push({ label: 'Transactions', value: countText(tx, capped === null ? tx >= 1000 : capped) });
     facts.push({ label: 'First to last', value: span });
   }
@@ -447,7 +472,7 @@ export function tokenLayout(model, names, index, detail = null) {
   });
   if (mint) texts.push(textBox(`${String(mint).slice(0, 6)}…${String(mint).slice(-6)}`, TEXT.tokenMint, S.right, S.creditBaseline, 'right'));
   texts.push(textBox(ATTRIBUTION, TEXT.sideCredit, S.column, S.creditBaseline));
-  // A ring around the trail's head (its newest transaction, or midnight).
+  // A ring around the trail's head (its last trade, or midnight).
   const marks = [];
   const span = trailSpan(model, index);
   if (span) {
@@ -531,8 +556,8 @@ export function renderOg(model) {
 
 /**
  * Token index's card, 1200 x 630: the day dimmed, the token's trail bright with its head.
- * detail (optional): the token's /api/token payload, for its newest transaction read after midnight
- * and whether its counts are floors when the model has no `capped` (see tokenFacts).
+ * detail (optional): the token's /api/token payload, for whether its counts are floors when the
+ * model has no `capped` (see tokenFacts).
  */
 export function renderToken(model, names, index, detail = null) {
   if (!(Number.isInteger(index) && index >= 0 && index < model.n)) throw new RangeError(`renderToken: no token ${index}`);

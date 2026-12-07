@@ -18,3 +18,18 @@ test('cleanText drops control and direction characters and bounds the length', (
   assert.equal(cleanText('x'.repeat(40), 24).length, 24);
   assert.equal(cleanText(null, 5), '');
 });
+
+test('cleanText decodes HTML entities once, before the strip (review I)', () => {
+  assert.equal(cleanText('Tom &amp; Jerry', 64), 'Tom & Jerry');
+  assert.equal(cleanText('&lt;b&gt;&quot;hi&quot;&lt;/b&gt;', 64), '<b>"hi"</b>');
+  assert.equal(cleanText('it&#39;s it&apos;s', 64), "it's it's");
+  assert.equal(cleanText('&#36;BONK &#x1F680; &#X1f680;', 64), '$BONK 🚀 🚀');
+  // Once: an escaped entity stays an entity.
+  assert.equal(cleanText('&amp;lt;b&amp;gt;', 64), '&lt;b&gt;');
+  // A decoded control or direction character goes like any other; a line break is a space.
+  assert.equal(cleanText('a&#8238;b&#x200B;c&#0;d&#10;e', 64), 'abcd e');
+  // Not decoded: other names, surrogates, code points past U+10FFFF, no semicolon.
+  assert.equal(cleanText('&nbsp; &#xD800; &#1114112; &amp &AMP;', 64), '&nbsp; &#xD800; &#1114112; &amp &AMP;');
+  // The bound counts decoded characters.
+  assert.equal(cleanText('&amp;'.repeat(30), 24), '&'.repeat(24));
+});

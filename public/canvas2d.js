@@ -471,6 +471,9 @@ export function create2D(canvas) {
     if (!list || !count || !prep) return;
     selMask = new Uint8Array(prep.n);
     for (let j = 0; j < count; j++) selMask[list[j]] = 1;
+    // Developed now, as the beat's hold begins (the photograph is still then), not in its first
+    // dimming frame.
+    onlyFrame();
   }
 
   // The photograph at the beat's full strength: the film moved toward the selection alone by

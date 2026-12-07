@@ -10,7 +10,7 @@ const TAU = Math.PI * 2;
 export const HEADS = Object.freeze({
   flare: 3.2, // extra head light at birth, in trail-brightness units
   flareMinutes: 8, // the flare's decay (minutes of the day)
-  outMinutes: 2.5, // a head fades over this long after the token's last transaction
+  outMinutes: 2.5, // a head fades over this long after the token's last trade
   core: 1.05, // core radius (sigma, CSS px)
   halo: 3.6, // halo radius (sigma, CSS px)
   haloWeight: 0.14,
@@ -30,7 +30,7 @@ const smooth01 = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 *
 
 /**
  * The landing beat of a finished day: once the hand has landed, the full photograph holds, then every
- * trail but those of the tokens with a transaction in the hour after midnight dims to `keep` of its
+ * trail but those of the tokens that traded in the hour after midnight dims to `keep` of its
  * light, stays so, and comes back. Seconds per step.
  */
 export const BEAT = Object.freeze({ hold: 0.9, down: 0.7, stay: 1.8, up: 0.8, keep: 0.04 });
@@ -42,7 +42,7 @@ export function beatAt(k) {
   return { only, done: k >= d };
 }
 
-/** The tokens of a prepared day with a transaction in the hour after midnight (prep.past), as a list. */
+/** The tokens of a prepared day that traded in the hour after midnight (prep.past), as a list. */
 export function pastList(prep) {
   const out = [];
   for (let i = 0; i < prep.n; i++) if (prep.past[i] && prep.t1[i] >= 0) out.push(i);
@@ -88,11 +88,11 @@ export function rankPlaces(tx) {
 /**
  * Day model -> typed arrays the renderers use. Times in minutes from 00:00 UTC.
  * t1 is the end of the drawn trail (style.trailSpan: at least half a minute, capped at midnight), -1 when not read.
- * end is the newest transaction (capped at midnight), used for "trading now".
+ * end is the last trade (capped at midnight), used for "trading now".
  * sky and order are each token's place 0..1 out from the inner radius (model.sky, model.order);
  * unit is the place in use (sky, order or a blend while the sky is being sorted; see setSortUnits).
  * curves holds each token's activity curve (style.activityCurve), minute 0 = birth.
- * past is 1 for a token with a transaction in the hour after midnight (model.past).
+ * past is 1 for a token that traded in the hour after midnight (model.past).
  */
 export function prepareDay(model) {
   const n = model.n | 0;
@@ -206,7 +206,7 @@ export class Sweep {
 
 /**
  * Counters for the develop: tokens born so far (all births, read or not) and tokens yet to go quiet
- * (read tokens with birth <= t <= newest transaction, `end`), indexed by tenths of a minute.
+ * (read tokens with birth <= t <= the end of their line, `end`), indexed by tenths of a minute.
  */
 export function counters(prep) {
   const T = S.TENTHS_PER_DAY;
@@ -254,7 +254,7 @@ export function gaussTaps(sigma, maxTaps = 16) {
 const SQRT_TAU = Math.sqrt(TAU);
 
 /**
- * Where token i's head is: the end of its trail (its newest transaction, or midnight), in the units of
+ * Where token i's head is: the end of its trail (its last trade, or midnight), in the units of
  * geometry g ({ cx, cy, rIn, rOut }: CSS px with app.geo, canvas px with the renderer's). sort: the
  * arrangement (0 sky, 1 sorted); by default the token's current place (prep.unit). Null when not read.
  */

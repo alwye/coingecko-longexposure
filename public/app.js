@@ -3,8 +3,10 @@ import * as S from './style.js';
 import { prepareDay, Sweep, counters, createGL, DAY, handSpeed, viewGeometry, setSortUnits, sortEase, SORT_SECONDS, headAt, beatAt, pastList } from './gl.js';
 import { create2D } from './canvas2d.js';
 import { buildIndex, nearest, initFind, showCard, hideCard, tipFacts, clearOfCard } from './find.js';
-import { initShare, parseRoute, setPostLink } from './share.js';
-import { renderFindings, renderArchive, fmtInt, dateLong, dateShort, hhmm, afterMidnight, findingLine, pastLine, pastShare, gapLines, cappedOf } from './findings.js';
+import { initShare, parseRoute, setPostLink, todayRoute, inProgress } from './share.js';
+import {
+  renderFindings, renderArchive, setTickerLine, fmtInt, dateLong, dateShort, hhmm, afterMidnight, findingLine, pastLine, pastShare, sortLine, gapLines, cappedOf, endWords,
+} from './findings.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -41,7 +43,12 @@ function loadNames() {
     app.namesP = getJSON(`/api/day/${m.day}/names`).then((n) => {
       if (app.model !== m) return null;
       const count = Number.isInteger(m.n) ? m.n : m.born.length;
-      if (n && Array.isArray(n.mint) && n.mint.length === count && (!app.today || n.asOf === m.asOf)) return (app.names = n);
+      if (n && Array.isArray(n.mint) && n.mint.length === count && (!app.today || n.asOf === m.asOf)) {
+        app.names = n;
+        // The line on shared tickers needs the names (a finished day only).
+        setTickerLine($('findings'), m, n);
+        return n;
+      }
       if (app.today) app.namesP = null; // a newer build of today: try again on the next hover or click
       return null;
     }).catch(() => null);
@@ -71,6 +78,7 @@ function layout() {
     app.R.setFade(1 - Math.min(0.12, 90 / h));
   }
   stage.classList.toggle('phone', g.phone);
+  fitKey(g);
   placeDial(g);
   const counts = $('counts');
   if (g.phone) {
@@ -87,12 +95,48 @@ function layout() {
   if (app.focus >= 0) requestAnimationFrame(() => clearCard(app.focus));
 }
 
-/** Phones: the finding shows only when it clears the controls (measured once they are all shown). */
+/**
+ * Phones: the finding shows only when it clears the controls (measured with the controls of the
+ * current phase, and with the line shown: a line hidden by nofit has no height).
+ */
 function fitFinding() {
   const f = $('finding');
-  if (!app.geo || !app.geo.phone) { f.classList.remove('nofit'); return; }
+  f.classList.remove('nofit');
+  if (!app.geo || !app.geo.phone || !f.textContent) return;
   const s = $('stage').getBoundingClientRect(), c = $('controls').getBoundingClientRect();
   f.classList.toggle('nofit', f.offsetTop + f.offsetHeight > c.top - s.top - 10);
+}
+
+/**
+ * The line under the circle: the day's finding, the beat's line, or the sorted sky's line. fit false:
+ * show it without measuring (the controls of the next phase are not shown yet).
+ */
+function setFinding(text, fit = true) {
+  const f = $('finding');
+  f.textContent = text || '';
+  if (fit) fitFinding(); else f.classList.remove('nofit');
+}
+
+/** The day's finding, for a finished day (a day in progress has no final median). */
+const dayFinding = () => (app.model && !app.today && app.model.complete !== false ? findingLine(app.model) : '');
+
+/**
+ * Wide screens: the key in the brand block (and the hint under it) shows only where it stays clear
+ * of the circle, its dial and the hour labels.
+ */
+function fitKey(g) {
+  const s = $('stage').getBoundingClientRect();
+  const clear = (el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return true;
+    const x = Math.max(r.left - s.left, Math.min(g.cx, r.right - s.left)), y = Math.max(r.top - s.top, Math.min(g.cy, r.bottom - s.top));
+    return Math.hypot(x - g.cx, y - g.cy) > g.rOut + 44;
+  };
+  for (const id of ['stageKey', 'hint']) {
+    const el = $(id);
+    el.classList.remove('nofit');
+    if (!g.phone && !clear(el)) el.classList.add('nofit');
+  }
 }
 
 // ---------------------------------------------------------------- the focused token stays in view
@@ -242,15 +286,17 @@ function setModel(model) {
   app.sweep = new Sweep(app.prep);
   app.index = null;
   app.R.setDay(app.prep);
-  app.today = model.complete === false && app.route.kind === 'today';
+  // A day still in progress is drawn up to its latest read, wherever it is opened (/today, /d/<day>,
+  // the archive or a token's page).
+  app.today = inProgress(model);
   document.documentElement.toggleAttribute('data-today', app.today);
   if (app.today) {
     const d0 = Date.parse(`${model.day}T00:00:00Z`);
     app.target = Math.max(1, Math.min(DAY, (Date.parse(model.asOf) - d0) / 60000));
   } else app.target = DAY;
   // The finding under the circle once the hand lands: a finished day only (today's median is not final).
-  $('finding').textContent = app.today || model.complete === false ? '' : findingLine(model);
-  // The landing beat (a finished day): the tokens with a transaction in the hour after midnight, alone.
+  setFinding(dayFinding());
+  // The landing beat (a finished day): the tokens that traded in the hour after midnight, alone.
   app.beatLine = app.today ? '' : pastLine(model);
   // Today has no hour after midnight yet, and its reads lag the clock: no second counter.
   $('cLive').hidden = app.today;
@@ -307,6 +353,9 @@ function develop() {
   app.shown = { born: -1, live: -1 };
   // A replay after a landing: the hand (faded out as it landed) comes back.
   document.documentElement.style.setProperty('--hand', '1');
+  // The day's finding again (not the sorted sky's line). A line that did not fit beside the controls
+  // may fit while they are hidden: measured again when the beat or the finish sets it.
+  setFinding(dayFinding(), false);
   // The finding waits for the landing beat, when there is one.
   document.documentElement.toggleAttribute('data-beat', !!app.beatLine);
   document.documentElement.style.setProperty('--beat', '0');
@@ -357,8 +406,8 @@ function frame(now) {
     return;
   }
   if (app.phase === 'beat') {
-    // The landing beat: hold, dim every trail but the tokens with a transaction in the hour after
-    // midnight while the line says how many, then the whole photograph again.
+    // The landing beat: hold, dim every trail but the tokens that traded in the hour after midnight
+    // while the line says how many, then the whole photograph again.
     const b = beatAt((now - app.phaseAt) / 1000);
     R.show({ open: 1, heads: false, only: b.only });
     document.documentElement.style.setProperty('--beat', b.only.toFixed(3));
@@ -392,10 +441,11 @@ function startBeat() {
   const list = pastList(app.prep);
   if (!list.length) { finish(); return; }
   app.R.select(list);
-  $('finding').textContent = app.beatLine;
   updateCounters(app.target, true);
   setCountLabels(true);
   setPhase('beat');
+  // Measured with the controls of the beat: on a phone a line that does not fit stays hidden.
+  setFinding(app.beatLine);
 }
 
 function finish() {
@@ -403,7 +453,6 @@ function finish() {
   if (app.R.select) app.R.select(null);
   document.documentElement.removeAttribute('data-beat');
   document.documentElement.style.setProperty('--beat', '0');
-  if (app.model && !app.today && app.model.complete !== false) $('finding').textContent = findingLine(app.model);
   app.t = app.target;
   app.R.heads(app.sweep.list, 0, app.t, { gain: 0 });
   document.documentElement.style.setProperty('--hand', '0');
@@ -411,7 +460,8 @@ function finish() {
   setPhase('done');
   updateCounters(app.target, true);
   setCountLabels(true);
-  fitFinding();
+  // The day's finding, measured with the controls of a landed day.
+  setFinding(dayFinding());
   redraw();
   loadNames();
 }
@@ -500,6 +550,8 @@ function endSort() {
   setPhase(st.back);
   if (st.back === 'still') app.R.heads(app.sweep.list, app.sweep.count, app.t, { gain: 0.9, dpr: app.dpr });
   if (!st.full) app.R.exposeAll(app.target);
+  // The sorted sky has its own line (a finished day): how much of the light the busiest tokens made.
+  setFinding(st.to === 1 ? sortLine(app.model) || dayFinding() : dayFinding());
   redraw();
 }
 
@@ -516,9 +568,9 @@ function setScale(s) {
 // ---------------------------------------------------------------- counters
 
 /**
- * While the hand moves: tokens born so far, and those yet to go quiet (born, with a transaction still
- * ahead). Once it lands on a finished day, the second count is the tokens that had a transaction in the
- * hour after midnight, with their share. Today shows only the births: it has no hour after midnight yet.
+ * While the hand moves: tokens born so far, and those yet to go quiet (born, with a trade still ahead).
+ * Once it lands on a finished day, the second count is the tokens that traded in the hour after
+ * midnight, with their share. Today shows only the births: it has no hour after midnight yet.
  */
 function setCountLabels(final) {
   const live = $('lLive'), born = $('lBorn'), share = $('nShare');
@@ -531,7 +583,7 @@ function setCountLabels(final) {
   }
   const partial = app.model.complete === false;
   born.textContent = 'tokens born';
-  live.textContent = `had a transaction ${afterMidnight(st)}${partial ? ', of those read so far' : ''}`;
+  live.textContent = `${endWords(app.model).did} ${afterMidnight(st)}${partial ? ', of those read so far' : ''}`;
   const s = Number.isFinite(st.pastMidnight) ? pastShare(st) : '';
   share.textContent = s ? `· ${s}` : '';
 }
@@ -675,7 +727,9 @@ function closeToken({ push = true } = {}) {
   hideCard($('card'));
   clearCard(-1);
   redraw();
-  if (push && app.model) history.pushState({}, '', app.today ? '/today' : `/d/${app.model.day}`);
+  // Back to the page it was opened from: /today only from /today (a token's page or /d/<day> of a day
+  // in progress goes back to its day).
+  if (push && app.model) history.pushState({}, '', todayRoute(app) ? '/today' : `/d/${app.model.day}`);
   setTitle();
 }
 
@@ -692,10 +746,12 @@ function setHeader() {
   $('when').textContent = app.today
     ? `Solana · ${dateLong(m.day)} · 00:00–${hhmm(app.target)} UTC so far`
     : `Solana · ${dateLong(m.day)} · 00:00–24:00 UTC`;
-  // What the picture is, in one line (the 5-second read).
+  // What the picture is, in one line (the 5-second read). A day whose trade ends are not read yet
+  // (today, and the day before until after 01:00 UTC) ends its lines at the newest transaction.
+  const w = endWords(m);
   $('sub').textContent = app.today
-    ? 'Every token born on Solana today, one line each, from its first pool to its last transaction read so far.'
-    : `Every token born on Solana on ${dateLong(m.day)}, one line each, from its first pool to its last transaction.`;
+    ? `Every token born on Solana today, one line each, from its first pool to its ${w.last} read so far.`
+    : `Every token born on Solana on ${dateLong(m.day)}, one line each, from its first pool to its ${w.last}${w.trade ? '' : ' read so far'}.`;
   setTitle();
   const notes = [];
   if (m.mode === 'replay') notes.push('Recorded data');
@@ -708,14 +764,20 @@ function setHeader() {
   const note = $('note');
   note.textContent = notes.join(' · ');
   note.hidden = !notes.length;
+  // The key on the stage (wide screens). Today has no hour after midnight yet.
+  $('keyTop').textContent = app.today ? '' : `Lines that reach the top ${w.did} ${afterMidnight(st)}.`;
+  // The key sits under the note: measure it again.
+  if (app.geo) fitKey(app.geo);
 }
 
 function setDaysNav() {
   const list = app.days && app.days.days;
   const prev = $('prev'), next = $('next');
   prev.hidden = true; next.hidden = true;
-  // Recorded data has no live day: /today only leads back here.
-  const replay = !!app.model && app.model.mode === 'replay';
+  // A replay server has no live day: /today only leads back here. The server's mode decides (a live
+  // server also serves recorded days); without the list of days, the day's own.
+  const mode = app.days && app.days.mode;
+  const replay = mode ? mode !== 'live' : !!app.model && app.model.mode === 'replay';
   $('todayLink').hidden = replay;
   $('todayNote').hidden = replay;
   if (!list || !app.model) return;
@@ -741,8 +803,10 @@ function scheduleToday() {
 
 async function refreshToday() {
   try {
-    const m = await getJSON('/api/today');
-    if (m.day !== app.model.day) { location.reload(); return; }
+    // /today follows the clock; a day's own page (or a token's) stays on its day.
+    const m = await getJSON(app.route.kind === 'today' ? '/api/today' : `/api/day/${app.model.day}`);
+    // A new day, or this one is over: load the page again (a finished day lands with its finding).
+    if (m.day !== app.model.day || !inProgress(m)) { location.reload(); return; }
     endSort();
     const focus = app.focus;
     setModel(m);
@@ -755,7 +819,7 @@ async function refreshToday() {
     setHand(app.t);
     updateCounters(app.t);
     setHeader();
-    setPostLink(m, app.today);
+    setPostLink(m, todayRoute(app));
     renderFindings($('findings'), m, { onToken: openFromBelow });
     if (app.phase === 'still' || app.phase === 'done') {
       app.R.heads(app.sweep.list, app.sweep.count, app.t, { gain: 0.9, dpr: app.dpr });
@@ -805,7 +869,8 @@ async function main() {
       model = await getJSON(`/api/day/${pick.day}`);
     }
   } catch (e) {
-    fail(e.status === 404 ? 'That day or token is not in the record.' : 'The day could not be loaded. Try again in a minute.');
+    if (e.status === 404 && app.route.kind === 'today') fail('Nothing has been read today yet. Try again in a few minutes.');
+    else fail(e.status === 404 ? 'That day or token is not in the record.' : 'The day could not be loaded. Try again in a minute.');
     return;
   }
 
@@ -813,6 +878,8 @@ async function main() {
   setModel(model);
   layout();
   setHeader();
+  // Measured again once the fonts are in: the key and the finding may wrap differently.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (app.geo) fitKey(app.geo); fitFinding(); });
   renderFindings($('findings'), model, { onToken: openFromBelow });
   app.narrow = isNarrow();
   app.days = await daysP;
@@ -867,7 +934,7 @@ function wire() {
     rt = setTimeout(() => {
       endSort();
       const narrow = isNarrow();
-      if (narrow !== app.narrow && app.model) { app.narrow = narrow; renderFindings($('findings'), app.model, { onToken: openFromBelow }); }
+      if (narrow !== app.narrow && app.model) { app.narrow = narrow; renderFindings($('findings'), app.model, { onToken: openFromBelow, names: app.names }); }
       const before = app.R.size.join('x');
       layout();
       if (app.R.size.join('x') === before) { redraw(); return; }
@@ -937,14 +1004,16 @@ window.__lx = {
 
 // ---------------------------------------------------------------- the about page
 
-/** /about: a plain link to the latest finished day's full poster (2400 x 3000 PNG). */
+/** /about: a plain link to the latest finished day's full poster (2400 x 3000 PNG); Today on a live server only. */
 async function about() {
   const a = $('posterPng');
-  if (!a) return;
   try {
-    const list = ((await getJSON('/api/days')) || {}).days || [];
+    const days = (await getJSON('/api/days')) || {};
+    // A replay server has no live day: /today would only lead back to the latest day.
+    if ($('todayLink') && days.mode && days.mode !== 'live') $('todayLink').hidden = true;
+    const list = days.days || [];
     const d = list.find((x) => x.complete) || list[0];
-    if (!d) return;
+    if (!a || !d) return;
     a.href = `/img/${d.day}.png`;
     a.textContent = `The poster of ${dateLong(d.day)}, full size (PNG)`;
     a.parentElement.hidden = false;

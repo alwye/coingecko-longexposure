@@ -13,28 +13,37 @@ export function fmtInt(n) {
 export function fmtPct(x) {
   if (!isNum(x)) return '';
   if (x > 0 && x < 0.005) return 'under 1%';
-  if (x < 1 && x > 0.995) return 'over 99%';
-  // Under 10%, one decimal: 2,012 of 40,764 is 4.9%, not "5%" (one in twenty).
+  if (x < 1 && x >= 0.995) return 'over 99%';
+  // Under 10%, one decimal: 1,559 of 40,764 is 3.8%, not "4%".
   if (x > 0 && x < 0.1) return `${(x * 100).toFixed(1).replace(/\.0$/, '')}%`;
   return `${Math.round(x * 100)}%`;
 }
 
-/** Minutes as words for sentences: "under a minute", "37 minutes", "6.2 hours". */
+// A median is kept to a tenth of a minute (6 seconds): 0 means under 3 seconds.
+const secondsOf = (min) => Math.round(min * 60);
+
+// Under ten, one decimal ("2.7", "2" for 2.0): a median of 2.7 minutes is not "3 minutes". Whole
+// numbers from ten up.
+const tenths = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v)));
+
+/**
+ * Minutes as words for sentences: "50 seconds" under two minutes ("3 seconds" for anything
+ * shorter, as in "within 3 seconds"), "2.7 minutes" under ten, "37 minutes", "6.2 hours".
+ * src/render/index.js (medianText) and src/routes.js (dayFinding) say a median the same way.
+ */
 export function fmtDur(min) {
   if (!isNum(min)) return '';
-  if (min < 1) return 'under a minute';
-  if (min < 90) { const m = Math.round(min); return m === 1 ? '1 minute' : `${m} minutes`; }
-  const h = min / 60;
-  return `${h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h)} hours`;
+  if (min < 2) return `${Math.max(3, secondsOf(min))} seconds`;
+  if (min < 90) return `${tenths(min)} minutes`;
+  return `${tenths(min / 60)} hours`;
 }
 
-/** Minutes, short: "37 min", "6.2 h", "<1 min". */
+/** Minutes, short: "48 s" (under two minutes; "<3 s" below that), "2.7 min", "37 min", "6.2 h". */
 export function fmtDurShort(min) {
   if (!isNum(min)) return '';
-  if (min < 1) return '<1 min';
-  if (min < 90) return `${Math.round(min)} min`;
-  const h = min / 60;
-  return `${h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h)} h`;
+  if (min < 2) { const s = secondsOf(min); return s < 3 ? '<3 s' : `${s} s`; }
+  if (min < 90) return `${tenths(min)} min`;
+  return `${tenths(min / 60)} h`;
 }
 
 /** Minute of the day -> "HH:MM" (1440 -> "24:00"). */
@@ -70,8 +79,8 @@ export const GROUP_LABEL = Object.freeze({ pump: 'pump.fun', launchpad: 'Other l
 
 /**
  * The after-midnight window in words. stats.pastWindowMin is the window the day model counts
- * (60: a successful transaction from 00:00 to 01:00 UTC the next day). A model without it says no more
- * than "after midnight".
+ * (60: a trade from 00:00 to 01:00 UTC the next day). A model without it says no more than
+ * "after midnight".
  */
 export function afterMidnight(stats) {
   const w = stats && stats.pastWindowMin;
@@ -80,8 +89,36 @@ export function afterMidnight(stats) {
   return 'after midnight';
 }
 
-/** Token i of the model had a transaction in the after-midnight window. */
+/** Token i of the model traded in the after-midnight window. */
 export const pastOf = (model, i) => !!(model && model.past && model.past[i] === 1);
+
+/**
+ * Whether the model's lines end at trades (src/ends.js). A finished day's do. A day in progress has
+ * none until its hour after midnight is over: its pools' trade ends are read after 01:00 UTC the next
+ * day, and until then a line ends at the token's newest transaction, fee sweeps included. Its
+ * stats.ends ({pools, readPools}: read pools with a trade end) tells when nearly all have one. A
+ * model without stats.ends (built before it) is taken as it is.
+ */
+export function tradeEnds(model) {
+  const e = model && model.stats && model.stats.ends;
+  if (!model || model.complete !== false || !e) return true;
+  return isNum(e.pools) && isNum(e.readPools) && e.readPools > 0 && e.pools >= 0.9 * e.readPools;
+}
+
+const TRADE_WORDS = Object.freeze({ trade: true, last: 'last trade', did: 'traded' });
+const TX_WORDS = Object.freeze({ trade: false, last: 'newest transaction', did: 'had a transaction' });
+
+/**
+ * The words for where a line ends: { trade, last: 'last trade', did: 'traded' } when lines end at
+ * trades, else { trade: false, last: 'newest transaction', did: 'had a transaction' }.
+ */
+export const endWords = (model) => (tradeEnds(model) ? TRADE_WORDS : TX_WORDS);
+
+/** For a day whose lines do not end at trades yet: where they end, and when that changes; '' otherwise. */
+export function endsNote(model) {
+  if (!model || tradeEnds(model)) return '';
+  return 'Each line ends at the token\'s newest transaction for now, fee sweeps included. Its last trade is read after 01:00 UTC the next day.';
+}
 
 /**
  * Whether token i's counts are floors: model.capped (any pool read stopped early) when the model has it,
@@ -107,23 +144,47 @@ export function dayOver(model) {
   return Number.isFinite(d0) && Number.isFinite(at) && at >= d0 + 86400000;
 }
 
-/** The finding under the circle when the hand lands, as on the poster: "Half went quiet within 18 minutes." */
+/**
+ * The finding under the circle when the hand lands, as on the poster: "Half went quiet within 18
+ * minutes.", in seconds under two minutes: "Half went quiet within 50 seconds."
+ */
 export function findingLine(model) {
   const st = (model && model.stats) || {};
   return isNum(st.medianMin) ? `Half went quiet within ${fmtDur(st.medianMin)}.` : '';
 }
 
 /**
- * The line of the landing beat: "2,012 had a transaction in the hour after midnight."; '' when the day
- * has no such count, is still in progress, or carries no per-token flags to light them by.
+ * The line of the landing beat, while only those tokens stay lit (the counter has their number):
+ * "Still lit: the tokens that traded in the hour after midnight."; '' when the day has no such
+ * token, is still in progress, or carries no per-token flags to light them by.
  */
 export function pastLine(model) {
   const st = (model && model.stats) || {};
   if (!model || model.complete === false || !isNum(st.pastMidnight) || !(st.pastMidnight > 0) || !Array.isArray(model.past)) return '';
-  return `${fmtInt(st.pastMidnight)} had a transaction ${afterMidnight(st)}.`;
+  return `Still lit: the tokens that traded ${afterMidnight(st)}.`;
 }
 
-/** The share of read tokens that had a transaction after midnight, as "19%"; '' when unknown. */
+/**
+ * The line under the circle once the sky is sorted (a finished day): how much of the day's measured
+ * transactions the busiest 1% of its tokens made. "The busiest 1%, N tokens, made X% of the
+ * transactions measured." ("measured": many counts are floors.) '' when there is too little to say.
+ */
+export function sortLine(model) {
+  if (!model || model.complete === false || !Array.isArray(model.tx)) return '';
+  const tx = Float64Array.from(model.tx, (v) => (isNum(v) && v > 0 ? v : 0)).sort();
+  const n = isNum(model.n) ? model.n : tx.length;
+  const top = Math.round(n / 100);
+  if (top < 1 || top > tx.length) return '';
+  let all = 0, busy = 0;
+  for (let k = 0; k < tx.length; k++) {
+    all += tx[k];
+    if (k >= tx.length - top) busy += tx[k];
+  }
+  if (!(all > 0)) return '';
+  return `The busiest 1%, ${fmtInt(top)} ${top === 1 ? 'token' : 'tokens'}, made ${fmtPct(busy / all)} of the transactions measured.`;
+}
+
+/** The share of read tokens that traded after midnight, as "19%"; '' when unknown. */
 export function pastShare(stats) {
   const st = stats || {};
   return isNum(st.pastMidnight) && isNum(st.read) && st.read > 0 ? fmtPct(st.pastMidnight / st.read) : '';
@@ -178,6 +239,16 @@ export function gapLines(stats, day) {
   return [`Births ${list} UTC were not read.`];
 }
 
+/** How often a token was born, from the day's count: "About one every 2 seconds."; '' when it cannot be said. */
+export function birthRate(born) {
+  if (!isNum(born) || born < 1) return '';
+  const s = 86400 / born;
+  if (s < 1.5) { const k = Math.round(born / 86400); return k <= 1 ? 'About one every second.' : `About ${fmtInt(k)} every second.`; }
+  if (s < 90) return `About one every ${Math.round(s)} seconds.`;
+  const m = Math.round(s / 60);
+  return m <= 90 ? `About one every ${m} minutes.` : '';
+}
+
 /** The three headline findings as {value, text} pairs; a finding whose numbers are missing is left out. */
 export function headlines(model) {
   const st = (model && model.stats) || {};
@@ -188,22 +259,64 @@ export function headlines(model) {
   if (born !== null) {
     let text = `tokens were born on Solana on ${dateLong(model.day)}${over ? '' : ' so far'}.`;
     if (isNum(st.pumpfun) && born > 0) text += ` ${fmtPct(st.pumpfun / born)} of them on pump.fun.`;
+    // The pace of births holds only for a whole day with every span of births read.
+    const rate = !partial && !gapLines(st, model.day).length ? birthRate(born) : '';
+    if (rate) text += ` ${rate}`;
     out.push({ id: 'born', value: fmtInt(born), text });
   }
   if (isNum(st.medianMin)) {
     out.push({ id: 'median', value: fmtDurShort(st.medianMin), text: `Half went quiet within ${fmtDur(st.medianMin)} of their first pool${partial ? ', among the tokens read so far' : ''}.` });
   }
-  // Before midnight nobody has a transaction after it yet: leave the number out rather than show a zero.
+  // Before midnight nobody has traded after it yet: leave the number out rather than show a zero.
   if (isNum(st.pastMidnight) && over) {
     const share = pastShare(st);
-    out.push({ id: 'midnight', value: fmtInt(st.pastMidnight), text: `had a transaction ${afterMidnight(st)}${partial ? ', of the tokens read so far' : ''}.${share ? ` That is ${share} of the tokens read.` : ''}` });
+    out.push({ id: 'midnight', value: fmtInt(st.pastMidnight), text: `${endWords(model).did} ${afterMidnight(st)}${partial ? ', of the tokens read so far' : ''}.${share ? ` That is ${share} of the tokens read.` : ''}` });
   }
   return out;
 }
 
 /**
+ * What the transactions after a token's last trade were, checked on chain one by one for one day
+ * (6 Dec 2026: the successful transactions after the last trade and before midnight of 40 tokens).
+ */
+export const AFTER_CHECK = Object.freeze({ day: '2026-12-06', tx: 47, sweeps: 35, claims: 9, withdrawals: 3 });
+
+/**
+ * The day counted to each token's last transaction of any kind next to the day counted to its last
+ * trade (stats.afterTrade, src/day.js): { tx: {value, text}, trade: {value, text}, text, note }.
+ * null for a model without stats.afterTrade (built before it), for a day whose lines do not end at
+ * trades yet (tradeEnds), and when the two medians read the same. A day not finished says so in note.
+ */
+export function afterTrade(model) {
+  const st = (model && model.stats) || {};
+  const a = st.afterTrade;
+  if (!a || !isNum(a.medianMinTx) || !isNum(st.medianMin) || !tradeEnds(model)) return null;
+  const tx = fmtDurShort(a.medianMinTx), trade = fmtDurShort(st.medianMin);
+  if (!(a.medianMinTx > st.medianMin) || tx === trade) return null;
+  const partial = model.complete === false;
+  const lines = [];
+  if (isNum(a.tokens) && a.tokens > 0 && isNum(st.read) && st.read > 0) {
+    const n = `${fmtInt(a.tokens)} ${a.tokens === 1 ? 'token' : 'tokens'}`;
+    lines.push(`${partial ? 'So far, ' : ''}${n}, ${fmtPct(a.tokens / st.read)} of those read, had a transaction after ${a.tokens === 1 ? 'its' : 'their'} last trade and before midnight.`);
+  }
+  const c = AFTER_CHECK;
+  const such = lines.length ? 'such transactions' : 'transactions after a last trade';
+  lines.push(`Of ${c.tx} ${such} checked on chain${model.day === c.day ? '' : ` for ${dateLong(c.day)}`}, ${c.sweeps} were fee sweeps, ${c.claims} fee claims and ${c.withdrawals} liquidity withdrawals.`);
+  if (isNum(a.pastTx) && isNum(st.pastMidnight) && a.pastTx > st.pastMidnight) {
+    lines.push(`${afterMidnight(st).replace(/^./, (ch) => ch.toUpperCase())}, ${fmtInt(a.pastTx)} ${a.pastTx === 1 ? 'token' : 'tokens'} had a transaction and ${fmtInt(st.pastMidnight)} traded.`);
+  }
+  return {
+    tx: { value: tx, text: `Half went quiet within ${fmtDur(a.medianMinTx)}, counted to their last transaction of any kind.` },
+    trade: { value: trade, text: `Half went quiet within ${fmtDur(st.medianMin)}, counted to their last trade.` },
+    text: lines.join(' '),
+    note: partial ? 'The day is not finished yet: these numbers can still change.' : '',
+  };
+}
+
+/**
  * stats.survival -> chart series. Shape from src/day.js:
  * { t: [1, 5, ...], all: { observed: [], trading: [], share: [] }, pump: {...}, launchpad: {...}, direct: {...} }.
+ * A point's share is trading / observed when both are numbers, else the stored share.
  * Returns { t, series: [{ id, points: [{ t, share, trading, observed }] }] } or null.
  */
 export function survivalSeries(survival) {
@@ -215,9 +328,10 @@ export function survivalSeries(survival) {
     if (!row || !Array.isArray(row.observed)) continue;
     const points = t.map((tt, k) => {
       const observed = row.observed[k], trading = row.trading ? row.trading[k] : null;
-      let share = row.share ? row.share[k] : null;
-      if (!isNum(share) && isNum(trading) && isNum(observed) && observed > 0) share = trading / observed;
-      return { t: tt, share: isNum(share) && observed > 0 ? share : null, trading: isNum(trading) ? trading : null, observed: isNum(observed) ? observed : null };
+      let share = null;
+      if (isNum(trading) && isNum(observed)) share = observed > 0 ? trading / observed : null;
+      else if (row.share && isNum(row.share[k]) && !(isNum(observed) && observed <= 0)) share = row.share[k];
+      return { t: tt, share, trading: isNum(trading) ? trading : null, observed: isNum(observed) ? observed : null };
     });
     if (points.some((p) => p.share !== null)) series.push({ id, points });
   }
@@ -227,12 +341,19 @@ export function survivalSeries(survival) {
 /** The busiest list's lines for one entry of stats.busiest: [ticker, count, last]. */
 export function busiestLine(b, model) {
   const st = (model && model.stats) || {};
+  const w = endWords(model);
   const capped = b.capped != null ? (b.capped === 1 || b.capped === true) : cappedOf(model, b.index, null);
-  const last = b.past ? `a transaction ${afterMidnight(st)}` : isNum(b.end) && b.end >= 0 ? `last transaction ${hhmm(b.end / 10)}` : '';
+  const last = b.past ? `${w.did} ${afterMidnight(st)}` : isNum(b.end) && b.end >= 0 ? `${w.last} ${hhmm(b.end / 10)}` : '';
   return [b.sym || 'no ticker', `${countText(b.tx, capped)} transactions`, last];
 }
 
-/** Group table rows from stats.byGroup; cells with missing numbers are empty strings. */
+/** "1,234 · 5.6%": a count with its share of a whole; the count alone when the whole is unknown. */
+const countShare = (n, of) => (!isNum(n) ? '' : isNum(of) && of > 0 ? `${fmtInt(n)} · ${fmtPct(n / of)}` : fmtInt(n));
+
+/**
+ * Group table rows from stats.byGroup; cells with missing numbers are empty strings. The cell after
+ * midnight is the count with its share of the tokens read; the move to PumpSwap, of the tokens born.
+ */
 export function groupRows(stats) {
   const by = stats && stats.byGroup;
   if (!by) return null;
@@ -247,11 +368,137 @@ export function groupRows(stats) {
       median: isNum(g.medianMin) ? fmtDurShort(g.medianMin) : '',
       quiet60: isNum(g.quiet60) && isNum(g.read) && g.read > 0 ? fmtPct(g.quiet60 / g.read) : '',
       quiet60Title: isNum(g.quiet60) && isNum(g.read) ? `${fmtInt(g.quiet60)} of ${fmtInt(g.read)} read` : '',
-      midnight: fmtInt(g.pastMidnight),
-      moved: id === 'pump' ? fmtInt(g.graduated) : '',
+      midnight: countShare(g.pastMidnight, g.read),
+      moved: id === 'pump' ? countShare(g.graduated, g.born) : '',
     });
   }
   return rows.length ? rows : null;
+}
+
+// ---------------------------------------------------------------- clusters and tickers (pure)
+
+/**
+ * The sharpest cluster of last trades by age on a finished day. Per-minute counts of (end - born)
+ * over the tokens that did not trade after midnight; for each five-minute window with the full half
+ * hour on each side, its count against the median per-minute count of the busier of those two half
+ * hours; the window that stands out most. null unless it holds at least `min` tokens and `ratio`
+ * times that median.
+ * quiet: how many of its tokens had no transaction (model.act, five-minute steps from birth) in the
+ * `quietHours` before their last trade; null without act, or when the cluster is younger than that.
+ * Returns { start, minutes, count, median, quiet } (start: minutes after birth).
+ */
+export function lastTradeCluster(model, { min = 50, ratio = 10, side = 30, width = 5, quietHours = 4 } = {}) {
+  if (!model || model.complete === false || !Array.isArray(model.end) || !Array.isArray(model.born)) return null;
+  const n = Math.min(model.end.length, model.born.length);
+  const counts = new Int32Array(1440);
+  for (let i = 0; i < n; i++) {
+    if (model.past && model.past[i] === 1) continue;
+    const e = model.end[i], b = model.born[i];
+    if (!(e >= 0) || !isNum(b)) continue;
+    const m = Math.floor((e - b) / 10);
+    if (m >= 0 && m < 1440) counts[m]++;
+  }
+  const at = new Int32Array(1441);
+  for (let m = 0; m < 1440; m++) at[m + 1] = at[m] + counts[m];
+  let best = null;
+  // The median per-minute count of a half hour; the busier side is the bar, so the edge of a busy
+  // stretch (quiet on one side, busy on the other) does not stand out.
+  const half = new Int32Array(side);
+  const mid = (from) => { half.set(counts.subarray(from, from + side)); half.sort(); return (half[(side - 1) >> 1] + half[side >> 1]) / 2; };
+  for (let m = side; m + width + side <= 1440; m++) {
+    const count = at[m + width] - at[m];
+    if (count < min) continue;
+    const median = Math.max(mid(m - side), mid(m + width));
+    const r = median > 0 ? count / median : Infinity;
+    if (r < ratio) continue;
+    if (!best || r > best.r || (r === best.r && count > best.count)) best = { start: m, minutes: width, count, median, r };
+  }
+  if (!best) return null;
+  let quiet = null;
+  // Only a cluster at least that old has the whole span to look back over.
+  if (Array.isArray(model.act) && best.start >= quietHours * 60) {
+    quiet = 0;
+    const bins = (quietHours * 60) / 5;
+    for (let i = 0; i < n; i++) {
+      if (model.past && model.past[i] === 1) continue;
+      const e = model.end[i], b = model.born[i];
+      if (!(e >= 0)) continue;
+      const m = Math.floor((e - b) / 10);
+      if (m < best.start || m >= best.start + width) continue;
+      // The five-minute step of the last trade, and whether any step in the hours before it has a count.
+      const endBin = Math.floor((e - b) / 50), act = model.act[i] || [];
+      let busy = false;
+      for (let k = 0; k + 1 < act.length; k += 2) if (act[k] >= endBin - bins && act[k] < endBin && act[k + 1] > 0) { busy = true; break; }
+      if (!busy) quiet++;
+    }
+  }
+  const { r, ...out } = best;
+  return { ...out, quiet };
+}
+
+/**
+ * The cluster in words, for under the survival chart: "N tokens had their last trade 6 hours after
+ * birth. M of them had no transaction in the 4 hours before it." '' when there is none.
+ */
+export function clusterLine(model) {
+  const c = lastTradeCluster(model);
+  if (!c) return '';
+  let s = `${fmtInt(c.count)} tokens had their last trade ${fmtDur(c.start + c.minutes / 2)} after birth.`;
+  if (c.quiet > 0) s += ` ${fmtInt(c.quiet)} of them had no transaction in the 4 hours before it.`;
+  return s;
+}
+
+// Lower-case tickers of a names file, made once per file.
+const lowerSyms = new WeakMap();
+function symsOf(names) {
+  let a = lowerSyms.get(names);
+  if (!a) {
+    a = names.sym.map((s) => String(s ?? '').trim().toLowerCase());
+    lowerSyms.set(names, a);
+  }
+  return a;
+}
+
+/**
+ * The tokens of a day that share their ticker (any case) with another token born that day:
+ * { shared, total }; null without names.
+ */
+export function tickerShare(names) {
+  if (!names || !Array.isArray(names.sym) || !names.sym.length) return null;
+  const syms = symsOf(names);
+  const count = new Map();
+  for (const s of syms) if (s) count.set(s, (count.get(s) || 0) + 1);
+  let shared = 0;
+  for (const s of syms) if (s && count.get(s) > 1) shared++;
+  return { shared, total: syms.length };
+}
+
+/** For a finished day: "38% of the tokens shared a ticker with another token born that day."; '' otherwise. */
+export function tickerShareLine(model, names) {
+  if (!model || model.complete === false) return '';
+  const t = tickerShare(names);
+  if (!t || !t.total || !t.shared) return '';
+  return `${fmtPct(t.shared / t.total)} of the tokens shared a ticker with another token born that day.`;
+}
+
+/**
+ * For token i's card: "12 other tokens born that day used this ticker, 9 after this one." (any case;
+ * the arrays are in birth order); '' when no other token did.
+ */
+export function tickerLine(names, i) {
+  if (!names || !Array.isArray(names.sym) || !(i >= 0 && i < names.sym.length)) return '';
+  const syms = symsOf(names), mine = syms[i];
+  if (!mine) return '';
+  let others = 0, after = 0;
+  for (let j = 0; j < syms.length; j++) {
+    if (j === i || syms[j] !== mine) continue;
+    others++;
+    if (j > i) after++;
+  }
+  if (!others) return '';
+  if (others === 1) return `1 other token born that day used this ticker, ${after ? 'after' : 'before'} this one.`;
+  const when = after === others ? 'all after this one' : after === 0 ? 'all before this one' : `${fmtInt(after)} after this one`;
+  return `${fmtInt(others)} other tokens born that day used this ticker, ${when}.`;
 }
 
 // ---------------------------------------------------------------- DOM
@@ -269,8 +516,11 @@ const svg = (tag, attrs = {}) => {
   return e;
 };
 
-/** Render the findings section for a day model (replaces its content). */
-export function renderFindings(root, model, { onToken } = {}) {
+/**
+ * Render the findings section for a day model (replaces its content). names (optional): the day's
+ * names file, for the line on shared tickers; setTickerLine() adds it once the names arrive.
+ */
+export function renderFindings(root, model, { onToken, names = null } = {}) {
   root.replaceChildren();
   const st = (model && model.stats) || {};
   const heads = headlines(model);
@@ -285,18 +535,36 @@ export function renderFindings(root, model, { onToken } = {}) {
     big.append(fig);
   }
   root.append(big);
+  const tick = el('p', 'tickers');
+  tick.id = 'tickerLine';
+  root.append(tick);
+  setTickerLine(root, model, names);
 
   for (const line of gapLines(st, model.day)) root.append(el('p', 'aside gap', line));
   if (isNum(st.read) && isNum(st.born) && st.read < st.born) {
     root.append(el('p', 'aside', `Numbers about transactions count the ${fmtInt(st.read)} tokens read so far, of ${fmtInt(st.born)} born.`));
   }
+  // A day in progress: its lines end at transactions, not trades, until after midnight.
+  const words = endWords(model);
+  const note = endsNote(model);
+  if (note) root.append(el('p', 'aside ends', note));
+
+  const after = afterTrade(model);
+  if (after) root.append(afterTradeBlock(after));
 
   const surv = survivalSeries(st.survival);
   const narrow = root.clientWidth > 0 && root.clientWidth < 560;
-  if (surv) root.append(survivalChart(surv, narrow));
+  if (surv) {
+    const chart = survivalChart(surv, narrow, words);
+    // A day in progress has ages up to an hour only (src/day.js).
+    if (model.complete === false) chart.append(el('p', 'aside', 'Longer ages appear when the day is finished.'));
+    const cluster = clusterLine(model);
+    if (cluster) chart.append(el('p', 'aside cluster', cluster));
+    root.append(chart);
+  }
 
   const rows = groupRows(st);
-  if (rows) root.append(groupTable(rows, st));
+  if (rows) root.append(groupTable(rows, st, dayOver(model), words));
 
   if (Array.isArray(st.busiest) && st.busiest.length) root.append(busiestList(st.busiest, onToken, model));
 
@@ -304,10 +572,40 @@ export function renderFindings(root, model, { onToken } = {}) {
   if (vol && Object.keys(vol).length) root.append(volumeList(st.volume));
 }
 
-function survivalChart({ t, series }, narrow = false) {
+/** The line on shared tickers under the headlines, once the day's names are loaded (a finished day). */
+export function setTickerLine(root, model, names) {
+  const p = root && root.querySelector('#tickerLine');
+  if (!p) return;
+  p.textContent = names ? tickerShareLine(model, names) : '';
+  p.hidden = !p.textContent;
+}
+
+/** The head of the two medians side by side, in their order. */
+export const AFTER_LABEL = 'Last transaction or last trade';
+
+// The two medians side by side (afterTrade): the one to the last transaction first, dimmer.
+function afterTradeBlock(f) {
+  const wrap = el('section', 'aftertrade');
+  wrap.append(el('h3', 'label', AFTER_LABEL));
+  const pair = el('div', 'pair');
+  for (const [id, x] of [['tx', f.tx], ['trade', f.trade]]) {
+    const fig = el('figure', id);
+    fig.append(el('b', null, x.value), el('figcaption', null, x.text));
+    pair.append(fig);
+  }
+  wrap.append(pair);
+  if (f.text) wrap.append(el('p', 'why', f.text));
+  if (f.note) wrap.append(el('p', 'aside', f.note));
+  return wrap;
+}
+
+/** The line under the survival chart's title (words: endWords). */
+export const chartSub = (words = TRADE_WORDS) => `Share of tokens with a ${words.trade ? 'trade' : 'transaction'} at or after each age, among tokens observed that long.`;
+
+function survivalChart({ t, series }, narrow = false, words = TRADE_WORDS) {
   const wrap = el('section', 'chart');
   wrap.append(el('h3', 'label', 'Yet to go quiet, by age'));
-  wrap.append(el('p', 'chart-sub', 'Share of tokens with a transaction at or after each age, among tokens observed that long.'));
+  wrap.append(el('p', 'chart-sub', chartSub(words)));
 
   // Legend, always present: a short line key per series.
   const legend = el('ul', 'legend');
@@ -456,19 +754,24 @@ function survivalChart({ t, series }, narrow = false) {
   return wrap;
 }
 
-/** Column heads of the group table (the after-midnight column names the model's window). */
-export function groupHeads(stats) {
-  return ['', 'Born', 'Median time to last transaction', 'Quiet within an hour', `A transaction ${afterMidnight(stats)}`, 'Moved to PumpSwap by midnight'];
+/**
+ * Column heads of the group table (the after-midnight column names the model's window). words:
+ * endWords of the model (a day whose lines do not end at trades yet names transactions).
+ */
+export function groupHeads(stats, words = TRADE_WORDS) {
+  const did = `${words.did[0].toUpperCase()}${words.did.slice(1)}`;
+  return ['', 'Born', `Median time to ${words.last}`, 'Quiet within an hour', `${did} ${afterMidnight(stats)}`, 'Moved to PumpSwap by midnight'];
 }
 
-function groupTable(rows, stats) {
-  const heads = groupHeads(stats);
+// over: the day's 24 hours have passed. Before that nobody has traded after midnight: no such column.
+function groupTable(rows, stats, over = true, words = TRADE_WORDS) {
+  const heads = groupHeads(stats, words);
   const wrap = el('section', 'groups');
   wrap.append(el('h3', 'label', 'By where the token was born'));
   const table = el('table', 'data');
   const thead = el('thead');
   const hr = el('tr');
-  for (const h of heads) hr.append(el('th', null, h));
+  heads.forEach((h, k) => { if (over || k !== 4) hr.append(el('th', null, h)); });
   thead.append(hr);
   const tb = el('tbody');
   for (const r of rows) {
@@ -479,7 +782,9 @@ function groupTable(rows, stats) {
     tr.append(th, td(heads[1], r.born), td(heads[2], r.median));
     const q = td(heads[3], r.quiet60);
     if (r.quiet60Title) q.title = r.quiet60Title;
-    tr.append(q, td(heads[4], r.midnight), td(heads[5], r.moved));
+    tr.append(q);
+    if (over) tr.append(td(heads[4], r.midnight));
+    tr.append(td(heads[5], r.moved));
     tb.append(tr);
   }
   table.append(thead, tb);
@@ -506,18 +811,27 @@ function busiestList(busiest, onToken, model) {
   return wrap;
 }
 
+/** Whether the first-day volume covers enough pools to list (at least 90% of them). */
+export const volumeListed = (volume) => !!volume && isNum(volume.firstDay) && isNum(volume.pools) && volume.pools > 0 && volume.firstDay >= 0.9 * volume.pools;
+
 function volumeList(volume) {
   const wrap = el('section', 'volume');
-  wrap.append(el('h3', 'label', 'First-day volume by launchpad'));
-  const entries = Object.entries(volume.byVenue).filter(([, v]) => isNum(v.usd)).sort((a, b) => b[1].usd - a[1].usd).slice(0, 8);
-  const ul = el('ul');
-  for (const [venue, v] of entries) {
-    const li = el('li');
-    li.append(el('span', null, S.venueName(venue)), el('b', null, fmtUsd(v.usd)), el('small', null, `${fmtInt(v.tokens)} tokens`));
-    ul.append(li);
+  wrap.append(el('h3', 'label', 'First-day volume by where the token was born'));
+  // A list from a few of the pools would rank the venues by when their pools were read.
+  if (volumeListed(volume)) {
+    const entries = Object.entries(volume.byVenue).filter(([, v]) => isNum(v.usd)).sort((a, b) => b[1].usd - a[1].usd).slice(0, 8);
+    const ul = el('ul');
+    for (const [venue, v] of entries) {
+      const li = el('li');
+      li.append(el('span', null, S.venueName(venue)), el('b', null, fmtUsd(v.usd)), el('small', null, `${fmtInt(v.tokens)} tokens`));
+      ul.append(li);
+    }
+    wrap.append(ul);
   }
-  wrap.append(ul);
-  if (isNum(volume.firstDay) && isNum(volume.pools)) wrap.append(el('p', 'aside', `Volume in each pool's first 24 hours, from Coingecko, for ${fmtInt(volume.firstDay)} of ${fmtInt(volume.pools)} pools so far.`));
+  if (isNum(volume.firstDay) && isNum(volume.pools)) {
+    const of = volume.firstDay >= volume.pools ? `all ${fmtInt(volume.pools)} pools` : `${fmtInt(volume.firstDay)} of ${fmtInt(volume.pools)} pools so far`;
+    wrap.append(el('p', 'aside', `Volume in each pool's first 24 hours, from Coingecko, for ${of}.`));
+  }
   return wrap;
 }
 

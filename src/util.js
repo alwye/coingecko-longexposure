@@ -55,9 +55,20 @@ const BS = String.fromCharCode(92);
 const hex4 = (n) => n.toString(16).padStart(4, '0');
 export const charClass = (ranges) => `[${ranges.map(([a, b]) => `${BS}u${hex4(a)}-${BS}u${hex4(b)}`).join('')}]`;
 const UNPRINTABLE = new RegExp(charClass([[0x00, 0x1f], [0x7f, 0x9f], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0xfeff, 0xfeff]]), 'g');
+// Some names arrive HTML-escaped ("Tom &amp; Jerry"). The page sets names as text and escapes them in
+// meta tags, so they are decoded once, before the strip (a decoded control character goes too).
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const ENTITY = /&(?:(amp|lt|gt|quot|apos)|#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6}));/g;
+export function decodeEntities(s) {
+  return s.replace(ENTITY, (whole, name, dec, hex) => {
+    if (name) return NAMED[name];
+    const cp = dec !== undefined ? Number(dec) : parseInt(hex, 16);
+    return cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : whole;
+  });
+}
 export function cleanText(s, max) {
   if (typeof s !== 'string') return '';
-  const t = s.replace(/\s+/g, ' ').replace(UNPRINTABLE, '').trim();
+  const t = decodeEntities(s).replace(/\s+/g, ' ').replace(UNPRINTABLE, '').trim();
   return [...t].slice(0, max).join('');
 }
 

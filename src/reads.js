@@ -9,7 +9,9 @@
 // and its time (the next read stops there); and, for the token's day D (dayEnd: D+1 00:00 UTC):
 // inLast, the newest successful signature before dayEnd; win, successful signatures in the window
 // [dayEnd, dayEnd + 1 h) that count as activity; winBurn, those that are the burn; winOpen, window
-// signatures 23.5 to 25.5 h after the token's birth not checked yet.
+// signatures 23.5 to 25.5 h after the token's birth not checked yet. until: true when the read was
+// asked to stop at the previous reads' newest signature (readPool's `until`): it shares no signature
+// with them.
 // Older lines (no v) are read as they are: their span is [t, at] when full, else [oldest, at].
 // A token line: {mint, at, last, settled}: a read of all the token's pools that finished.
 import { pagedSignatures } from './solana.js';
@@ -87,18 +89,22 @@ export async function readPool(call, poolRef, { limit = LIMIT, pageCap = PAGE_CA
   const stopT = until ? null : finiteOr(prev?.newestT, prev?.last);
   const r = await pagedSignatures(call, poolRef.pool, { limit, pageCap, until, priority, stopAt: stopT !== null ? (o) => o <= stopT : null });
   const prevT = prev ? finiteOr(prev.newestT, stopT) : null;
-  return summarise(poolRef, r.sigs, { limit, at, dayEnd, born, pages: r.pages, reached: r.reached, prevT });
+  const s = summarise(poolRef, r.sigs, { limit, at, dayEnd, born, pages: r.pages, reached: r.reached, prevT });
+  return until ? { ...s, until: true } : s;
 }
 
 const finiteOr = (...xs) => xs.find(Number.isFinite) ?? null;
 
-// The span [from, at] a read covers (unix s), or null.
+// The span [from, to] a read covers (unix s), or null. It ends at the read's time, or at its newest
+// signature when that is newer: a read whose first page waited in the RPC queue returns signatures
+// made after `at`, and the next read starts from the newest of them.
 export function spanOf(r) {
   if (!Number.isFinite(r?.at)) return null;
   if (r.v === 2 && r.kind === 'window') return null;
   const from = r.v === 2 && (Number.isFinite(r.from) || r.from === null) ? r.from : r.full ? r.t : r.oldest;
   if (!Number.isFinite(from)) return null;
-  return [Math.min(from, r.at), r.at];
+  const to = Number.isFinite(r.newestT) ? Math.max(r.at, r.newestT) : r.at;
+  return [Math.min(from, to), to];
 }
 
 // Merges spans that overlap or touch. Sorted.
@@ -113,15 +119,20 @@ export function unionSpans(spans) {
 }
 
 // Every read of one pool as one view (pure). dayEnd: the end of the token's birth day.
-// prof: per-minute maximum over the reads (reads may overlap). spans: what the reads cover. inLast:
-// the newest successful transaction before dayEnd (older reads: their last when it is before dayEnd,
-// else the start of their newest minute before it). Window: the reads made since the review that saw
-// part of the window (winSeen) give win and winBurn; for a pool without them, the minutes of older
-// reads that start in the window count (winBins).
+// prof: per-minute counts. A read that chains (v: 2, asked to stop at the newest signature of the reads
+// before it, or starting at that signature's time) shares no signature with them, so its counts add to
+// theirs; a read that can overlap the others (an older line, or a read made without until) starts a
+// chain of its own, and prof keeps the per-minute maximum over the chains. spans: what the reads
+// cover. inLast: the newest successful transaction before dayEnd (older reads: their last when it is
+// before dayEnd, else the start of their newest minute before it). Window: the reads made since the
+// review that saw part of the window (winSeen) give win and winBurn; for a pool without them, the
+// minutes of older reads that start in the window count (winBins).
 export function mergeReads(list, dayEnd = null) {
   const reads = [...list].sort((a, b) => a.at - b.at);
   const latest = reads.at(-1);
-  const prof = new Map();
+  // Per-minute sums, one map a chain; head: the chain of the read that holds the newest signature.
+  const chains = [];
+  let head = null;
   let last = null;
   let oldest = null;
   let newest = null;
@@ -136,11 +147,15 @@ export function mergeReads(list, dayEnd = null) {
     if (Number.isFinite(r.at)) at = at === null ? r.at : Math.max(at, r.at);
     if (Number.isFinite(r.last)) last = last === null ? r.last : Math.max(last, r.last);
     if (Number.isFinite(r.oldest)) oldest = oldest === null ? r.oldest : Math.min(oldest, r.oldest);
+    const chained = head !== null && r.v === 2 && (r.until === true || (Number.isFinite(r.from) && r.from === newestT));
+    const counts = chained ? head : new Map();
+    if (!chained) chains.push(counts);
+    for (const [m, c] of Array.isArray(r.prof) ? r.prof : []) counts.set(m, (counts.get(m) ?? 0) + c);
     if (typeof r.newest === 'string' && (newestT === null || !(r.newestT < newestT))) {
       newest = r.newest;
       newestT = Number.isFinite(r.newestT) ? r.newestT : newestT;
+      head = counts;
     }
-    for (const [m, c] of Array.isArray(r.prof) ? r.prof : []) if (!(prof.get(m) >= c)) prof.set(m, c);
     if (dayEnd === null) continue;
     if (r.v === 2 && r.dayEnd === dayEnd) {
       if (Number.isFinite(r.inLast)) inLast = inLast === null ? r.inLast : Math.max(inLast, r.inLast);
@@ -159,6 +174,8 @@ export function mergeReads(list, dayEnd = null) {
       if (lastIn !== null) inLast = inLast === null ? lastIn : Math.max(inLast, lastIn);
     }
   }
+  const prof = new Map();
+  for (const counts of chains) for (const [m, c] of counts) if (!(prof.get(m) >= c)) prof.set(m, c);
   const t = latest?.t ?? reads[0]?.t;
   const spans = unionSpans(reads.map(spanOf));
   // Whole history known up to the newest read: one span from the pool's creation.

@@ -60,18 +60,26 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
 ## Build & Test
 
-_Add your build and test commands here_
+Node 22.4 or later, no dependencies, nothing to install.
 
 ```bash
-# Example:
-# npm install
-# npm test
+npm test               # node:test, no outbound calls
+npm run replay         # serves the recorded 6 Dec 2026 from replay/, no key needed
+npm start              # live: reads COINGECKO_API_KEY from .env (or ENV_FILE)
+npm run snapshot -- data   # writes a data folder's finished days into replay/
 ```
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+- `src/tracker.js` finds each day's births with Coingecko `new_pools`, reads every pool's transactions on Solana (`src/reads.js`), and reads each pool's last trade after the day (`src/ends.js`).
+- `src/store.js` keeps births, reads and trade ends as JSONL under `DATA_DIR`.
+- `src/day.js` builds a day's model: one line per token from its birth to its last trade, plus the stats.
+- `src/render/` draws the poster and share images; `public/` is the page (WebGL, with a 2D fallback).
+- `scripts/` holds the one-off jobs: import, trade ends, the 6 Dec re-read and the replay snapshot.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- ESM, no dependencies, tests with `node:test` next to every module in `test/`.
+- The API key goes only in the `x-cg-pro-api-key` header; never log it or write it to a file.
+- Every data surface, image and video frame says "Data by Coingecko API" with a link to https://www.coingecko.com/en/api.
+- Short plain copy: say what the number is.

@@ -3,9 +3,14 @@
 //   reads/YYYY-MM-DD.jsonl    read summaries and token lines by token birth day (every read of a pool
 //                             is kept and merged; the latest token line wins)
 //   volume/YYYY-MM-DD.jsonl   first-day volume reads by token birth day
+//   ends/YYYY-MM-DD.jsonl     trade ends (ends.js) by token birth day, one line per pool read; the
+//                             last line for a pool wins
+//   ends/YYYY-MM-DD.fallback.json  written when the day is finalized: its trade ends counts and the
+//                             pools without a line the model uses, which run to their reads
 //   canonical.json            PumpSwap pool -> true/false
 //   mintage.json              mint -> the mint's age (tokens.js ageVerdict): a number, {t, via} or null
-//   days/YYYY-MM-DD/          day.json, names.json, tokens.json, poster.png, og.png, complete
+//   days/YYYY-MM-DD/          day.json, names.json, tokens.json, poster.png, og.png, complete (JSON:
+//                             when, and what the tracker recorded as it finalized the day)
 //   state.json, usage.json, events.jsonl
 // Whole files are written atomically (temp file, then rename). JSONL files are append-only; a line
 // that does not parse (such as a half line left by a crash) is skipped on load, and the next append
@@ -70,15 +75,17 @@ export class Store {
   constructor(dir, { log = quietLog } = {}) {
     this.dir = dir;
     this.log = log;
-    for (const sub of ['births', 'reads', 'volume', 'days']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
+    for (const sub of ['births', 'reads', 'volume', 'ends', 'days']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
     this.rows = new Map(); // pool -> slim birth row
     this.rowsByDay = new Map(); // pool creation day -> [pool]
     this.poolReads = new Map(); // pool -> every read summary of the pool
     this.reads = new Map(); // pool -> the pool's reads merged (reads.js mergeReads)
     this.tokenReads = new Map(); // mint -> latest token line
     this.volume = new Map(); // pool -> volume row
+    this.ends = new Map(); // pool -> the pool's latest ends line
     this.loadedBirths = new Set();
     this.loadedReads = new Set();
+    this.loadedEnds = new Set();
     this.checkedTail = new Set();
     this.canonical = new Map(Object.entries(readJson(this.file('canonical.json'), {}) ?? {}).filter(([, v]) => typeof v === 'boolean'));
     this.mintAge = new Map(Object.entries(readJson(this.file('mintage.json'), {}) ?? {}).filter(([, v]) => isMintAge(v)));
@@ -110,7 +117,7 @@ export class Store {
     }
   }
 
-  // Load reads and volume of these days (token birth days) into memory. Safe to call again.
+  // Load reads, volume and trade ends of these days (token birth days) into memory. Safe to call again.
   loadReads(days) {
     for (const day of days) {
       if (this.loadedReads.has(day) || !DAY_RE.test(day)) continue;
@@ -119,11 +126,13 @@ export class Store {
       bad += readJsonl(this.file('volume', `${day}.jsonl`), (r) => {
         if (typeof r?.pool === 'string') this.volume.set(r.pool, r);
       });
-      if (bad) this.log.warn(`reads or volume of ${day}: skipped ${bad} unreadable lines`);
+      this.loadedEnds.add(day);
+      bad += readJsonl(this.file('ends', `${day}.jsonl`), (e) => this.rememberEnds(e));
+      if (bad) this.log.warn(`reads, volume or ends of ${day}: skipped ${bad} unreadable lines`);
     }
   }
 
-  // Drop a day's births, reads and volume from memory (the files stay).
+  // Drop a day's births, reads, volume and trade ends from memory (the files stay).
   forget(day) {
     for (const pool of this.rowsByDay.get(day) ?? []) this.rows.delete(pool);
     this.rowsByDay.delete(day);
@@ -137,6 +146,12 @@ export class Store {
       });
       readJsonl(this.file('volume', `${day}.jsonl`), (r) => this.volume.delete(r?.pool));
     }
+    if (this.loadedEnds.delete(day)) readJsonl(this.file('ends', `${day}.jsonl`), (e) => this.ends.delete(e?.pool));
+  }
+
+  // An ends line replaces the pool's older one: the last line wins.
+  rememberEnds(e) {
+    if (typeof e?.pool === 'string') this.ends.set(e.pool, e);
   }
 
   remember(r) {
@@ -232,6 +247,20 @@ export class Store {
     this.append(this.file('reads', `${day}.jsonl`), lines);
   }
 
+  // Trade ends lines (ends.js tradeEnds), by token birth day.
+  addEnds(day, lines) {
+    if (!DAY_RE.test(day)) throw new Error('bad day');
+    for (const e of lines) this.rememberEnds(e);
+    this.loadedEnds.add(day);
+    this.append(this.file('ends', `${day}.jsonl`), lines);
+  }
+
+  // The record of a finished day's trade ends (tracker.js endsRecord), written whole.
+  writeEndsRecord(day, record) {
+    if (!DAY_RE.test(day)) throw new Error('bad day');
+    writeAtomic(this.file('ends', `${day}.fallback.json`), JSON.stringify(record));
+  }
+
   addVolumes(day, rows) {
     if (!DAY_RE.test(day)) throw new Error('bad day');
     for (const r of rows) this.volume.set(r.pool, r);
@@ -289,6 +318,13 @@ export class Store {
 
   isComplete(day) {
     return DAY_RE.test(day) && fs.existsSync(path.join(this.dayDir(day), 'complete'));
+  }
+
+  // What the complete marker of a day holds ({at, ...info}), or null.
+  completeInfo(day) {
+    if (!DAY_RE.test(day)) return null;
+    const m = readJson(path.join(this.dayDir(day), 'complete'), null);
+    return m !== null && typeof m === 'object' && !Array.isArray(m) ? m : null;
   }
 
   // Days with a day.json, oldest first.

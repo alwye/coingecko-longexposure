@@ -7,11 +7,11 @@ import * as S from '../public/style.js';
 import { prepareDay, setSortUnits, DAY } from '../public/gl.js';
 import {
   buildIndex, nearest, durText, txText, readCapped, tipFacts, cardFacts, cardNote, lifeOf, tokenPostText, movedAt,
-  clearOfCard, matchCapped, safeImage, matchesOf,
+  clearOfCard, matchCapped, safeImage, matchesOf, matchWhen,
 } from '../public/find.js';
 import { fixtureDay } from './helpers/pipeline-day.js';
 
-const VERDICT = /\b(safe|buy|sell|avoid|scam|rug|profit|moon|dead|still trading|traded)\b/i;
+const VERDICT = /\b(safe|buy|sell|avoid|scam|rug|profit|moon|dead|still trading)\b/i;
 
 const model = JSON.parse(fs.readFileSync(new URL('./fixtures/day-sample.json', import.meta.url), 'utf8'));
 const prep = prepareDay(model);
@@ -24,8 +24,8 @@ const at = (p, i, m) => {
   return [geo.cx + r * Math.sin(a), geo.cy - r * Math.cos(a)];
 };
 
-// A small day by hand (times in tenths of a minute): a 4-minute token, one with a transaction in the hour
-// after midnight, one not read yet, and a pump.fun token that moved to PumpSwap after midnight.
+// A small day by hand (times in tenths of a minute): a 4-minute token, one that traded in the hour after
+// midnight, one not read yet, and a pump.fun token that moved to PumpSwap after midnight.
 function handDay(extra = {}) {
   const m = {
     day: '2026-12-06', complete: true, asOf: '2026-12-07T01:30:00Z', groups: ['pump', 'launchpad', 'direct'], venues: ['pump-fun'],
@@ -75,7 +75,7 @@ test('nearest follows the sorted sky once the places change', () => {
   assert.ok(Math.abs(p.order[j] - p.order[i]) * (geo.rOut - geo.rIn) <= 4 + 1e-6);
 });
 
-test('durText says how long from first to last transaction', () => {
+test('durText says how long from birth to last trade', () => {
   assert.equal(durText(0.4), 'under a minute');
   assert.equal(durText(37.2), '37 min');
   assert.equal(durText(254), '4 h 14 min');
@@ -101,33 +101,33 @@ test('txText marks a count from a read that stopped early as a floor', () => {
 
 test('the hover label names what is measured, with "+" from model.capped', () => {
   const { m, p } = handDay();
-  assert.deepEqual(tipFacts(m, p, 0), ['born 14:04', 'last transaction 14:08', 'first to last transaction 4 min', '68+ transactions']);
-  assert.deepEqual(tipFacts(m, p, 1), ['born 15:00', 'had a transaction in the hour after midnight', '2 transactions by midnight']);
+  assert.deepEqual(tipFacts(m, p, 0), ['born 14:04', 'last trade 14:08', 'birth to last trade 4 min', '68+ transactions']);
+  assert.deepEqual(tipFacts(m, p, 1), ['born 15:00', 'traded in the hour after midnight', '2 transactions by midnight']);
   assert.deepEqual(tipFacts(m, p, 2), ['born 15:10', 'not read yet']);
-  assert.deepEqual(tipFacts(m, p, 3), ['born 15:20', 'last transaction 15:50', 'first to last transaction 30 min', '1,000 transactions', 'moved to PumpSwap after midnight']);
+  assert.deepEqual(tipFacts(m, p, 3), ['born 15:20', 'last trade 15:50', 'birth to last trade 30 min', '1,000 transactions', 'moved to PumpSwap after midnight']);
   // A model without capped or a window: "+" from the read limit, "after midnight" without a window.
   const { m: old, p: po } = handDay({ capped: undefined, stats: { born: 4 } });
   assert.equal(tipFacts(old, po, 0).at(-1), '68 transactions');
   assert.equal(tipFacts(old, po, 3)[3], '1,000+ transactions');
-  assert.equal(tipFacts(old, po, 1)[1], 'had a transaction after midnight');
+  assert.equal(tipFacts(old, po, 1)[1], 'traded after midnight');
 });
 
-test('the card says first to last transaction, from the token payload when it is known', () => {
+test('the card says birth to last trade, from the token payload when it is known', () => {
   const { m, p } = handDay();
   const detail = { born: '2026-12-06T14:04:00Z', lastTx: '2026-12-06T14:08:20Z', pools: [{ full: true }], firstDayVolumeUsd: 45210, venue: 'pump-fun' };
   assert.deepEqual(cardFacts(m, p, 0, detail), [
-    ['Born', '14:04 UTC'], ['First pool', 'pump.fun'], ['Last transaction', '14:08 UTC'], ['First to last transaction', '4 min'],
+    ['Born', '14:04 UTC'], ['First pool', 'pump.fun'], ['Last trade', '14:08 UTC'], ['Birth to last trade', '4 min'],
     ['Transactions', '68+'], ['First-day volume', '$45K'],
   ]);
   assert.equal(cardNote(m, p, 0), '');
   // The model's capped wins over the payload's pools; without it the pools say.
   assert.equal(cardFacts({ ...m, capped: undefined }, p, 0, detail).find(([k]) => k === 'Transactions')[1], '68');
   assert.equal(cardFacts({ ...m, capped: undefined }, p, 0, { pools: [{ full: false }] }).find(([k]) => k === 'Transactions')[1], '68+');
-  // A transaction in the hour after midnight: no time for its last transaction, the in-day count.
+  // A trade in the hour after midnight: no time for its last trade, the in-day count.
   const past = cardFacts(m, p, 1, { lastTx: '2026-12-06T15:05:00Z' });
-  assert.deepEqual(past.slice(2), [['Last transaction', 'after midnight'], ['Transactions', '2 by midnight']]);
-  assert.equal(cardNote(m, p, 1), 'Had a transaction in the hour after midnight.');
-  assert.deepEqual(cardFacts(m, p, 2, null).at(-1), ['Last transaction', 'not read yet']);
+  assert.deepEqual(past.slice(2), [['Last trade', 'after midnight'], ['Transactions', '2 by midnight']]);
+  assert.equal(cardNote(m, p, 1), 'Traded in the hour after midnight.');
+  assert.deepEqual(cardFacts(m, p, 2, null).at(-1), ['Last trade', 'not read yet']);
   assert.deepEqual(cardFacts(m, p, 3, null).at(-1), ['Moved to PumpSwap', 'after midnight']);
   // A payload time after midnight is not used for a token without the after-midnight flag.
   assert.deepEqual(lifeOf(m, p, 3, { lastTx: '2026-12-07T03:23:17Z' }), { born: 920, last: 950 });
@@ -137,17 +137,34 @@ test('the card says first to last transaction, from the token payload when it is
 test('the token post carries its own fact and the day\'s count', () => {
   const { m, p } = handDay();
   assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC', detail: { lastTx: '2026-12-06T14:08:30Z', born: '2026-12-06T14:04:00Z' } }),
-    'ALTC: born 14:04 UTC on 6 December 2026, last transaction 5 min later. One of 4 tokens born on Solana that day.');
-  assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC' }), 'ALTC: born 14:04 UTC on 6 December 2026, last transaction 4 min later. One of 4 tokens born on Solana that day.');
-  assert.equal(tokenPostText(m, p, 1, { sym: 'UBER' }), 'UBER: born 15:00 UTC on 6 December 2026, had a transaction in the hour after midnight. One of 4 tokens born on Solana that day.');
+    'ALTC: born 14:04 UTC on 6 December 2026, last trade 5 min later. One of 4 tokens born on Solana that day.');
+  assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC' }), 'ALTC: born 14:04 UTC on 6 December 2026, last trade 4 min later. One of 4 tokens born on Solana that day.');
+  assert.equal(tokenPostText(m, p, 1, { sym: 'UBER' }), 'UBER: born 15:00 UTC on 6 December 2026, traded in the hour after midnight. One of 4 tokens born on Solana that day.');
   assert.equal(tokenPostText(m, p, 2, { mint: '7ctwzVkvoVqb27fsg2qRba73isHKsAnFoHLJNpYBpump' }), '7ctw…pump: born 15:10 UTC on 6 December 2026. One of 4 tokens born on Solana that day.');
   const today = { ...m, complete: false, asOf: '2026-12-06T16:00:00Z' };
   assert.match(tokenPostText(today, p, 0, { sym: 'ALTC' }), /One of 4 tokens born on Solana that day so far\.$/);
   for (let i = 0; i < 4; i++) assert.doesNotMatch(tokenPostText(m, p, i, { sym: 'X' }), VERDICT);
   // A long span reads as the card writes it (review: '2.8 hours later' against '2 h 51 min').
   const long = tokenPostText(m, p, 0, { sym: 'ALTC', detail: { lastTx: '2026-12-06T16:55:00Z', born: '2026-12-06T14:04:00Z' } });
-  assert.match(long, /last transaction 2 h 51 min later\./);
-  assert.ok(cardFacts(m, p, 0, { lastTx: '2026-12-06T16:55:00Z', born: '2026-12-06T14:04:00Z' }).some(([k, v]) => k === 'First to last transaction' && v === '2 h 51 min'));
+  assert.match(long, /last trade 2 h 51 min later\./);
+  assert.ok(cardFacts(m, p, 0, { lastTx: '2026-12-06T16:55:00Z', born: '2026-12-06T14:04:00Z' }).some(([k, v]) => k === 'Birth to last trade' && v === '2 h 51 min'));
+});
+
+test('a day whose trade ends are not read yet names the newest transaction on the label, the card and the post', () => {
+  // The hour after midnight is over but the pools are not checked for their last trade yet (stats.ends).
+  const { m, p } = handDay({ complete: false, asOf: '2026-12-07T00:40:00Z', stats: { born: 4, read: 3, pastMidnight: 1, pastWindowMin: 60, medianMin: 4, ends: { pools: 0, readPools: 3 } } });
+  assert.deepEqual(tipFacts(m, p, 0), ['born 14:04', 'newest transaction 14:08', 'birth to newest transaction 4 min', '68+ transactions']);
+  assert.equal(tipFacts(m, p, 1)[1], 'had a transaction in the hour after midnight');
+  assert.deepEqual(cardFacts(m, p, 0, null).slice(2, 4), [['Newest transaction', '14:08 UTC'], ['Birth to newest transaction', '4 min']]);
+  assert.deepEqual(cardFacts(m, p, 1, null)[2], ['Newest transaction', 'after midnight']);
+  assert.deepEqual(cardFacts(m, p, 2, null).at(-1), ['Newest transaction', 'not read yet']);
+  assert.equal(cardNote(m, p, 1), 'Had a transaction in the hour after midnight.');
+  assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC' }), 'ALTC: born 14:04 UTC on 6 December 2026, newest transaction 4 min later. One of 4 tokens born on Solana that day.');
+  assert.equal(tokenPostText(m, p, 1, { sym: 'UBER' }), 'UBER: born 15:00 UTC on 6 December 2026, had a transaction in the hour after midnight. One of 4 tokens born on Solana that day.');
+  // Once nearly every read pool has its trade end, the words are the finished day's.
+  const { m: read, p: pr } = handDay({ complete: false, asOf: '2026-12-07T01:40:00Z', stats: { ...m.stats, ends: { pools: 3, readPools: 3 } } });
+  assert.equal(tipFacts(read, pr, 0)[1], 'last trade 14:08');
+  assert.equal(cardNote(read, pr, 1), 'Traded in the hour after midnight.');
 });
 
 test('tipFacts and cardFacts come from the day model of the fixture day', () => {
@@ -159,13 +176,15 @@ test('tipFacts and cardFacts come from the day model of the fixture day', () => 
     const card = cardFacts(m, p, i, null);
     assert.equal(card[0][0], 'Born');
     if (m.end[i] < 0) { assert.ok(tip.includes('not read yet')); continue; }
-    if (m.past[i]) assert.match(tip[1], /^had a transaction (in the hour )?after midnight$/);
+    if (m.past[i]) assert.match(tip[1], /^traded (in the hour )?after midnight$/);
     else {
-      assert.match(tip[1], /^last transaction \d\d:\d\d$/);
-      assert.match(tip[2], /^first to last transaction /);
+      assert.match(tip[1], /^last trade \d\d:\d\d$/);
+      assert.match(tip[2], /^birth to last trade /);
     }
     assert.ok(card.some(([k]) => /^Transactions/.test(k)));
-    if (m.capped && m.capped[i]) assert.match(tip.find((l) => /transactions?\b/.test(l) && !/^(last|first|had)/.test(l)), /\+ transactions/);
+    if (m.capped && m.capped[i]) assert.match(tip.find((l) => /transactions?\b/.test(l)), /\+ transactions/);
+    // A line ends at a trade: no label says "last transaction".
+    for (const line of [...tip, ...card.flat()]) assert.doesNotMatch(line, /last transaction|had a transaction/i);
     for (const line of [...tip, ...card.flat()]) assert.doesNotMatch(line, VERDICT);
   }
 });
@@ -203,6 +222,18 @@ test('safeImage keeps only the image hosts the page allows', () => {
   assert.equal(safeImage('https://example.com/x.png'), null);
   assert.equal(safeImage('javascript:alert(1)'), null);
   assert.equal(safeImage(null), null);
+});
+
+test('a search row says when the token was born, with the day when the matches span several', () => {
+  assert.equal(matchWhen({ day: '2026-12-06', born: 8440 }), 'born 14:04');
+  assert.equal(matchWhen({ day: '2026-12-06', born: 8449 }), 'born 14:04');
+  assert.equal(matchWhen({ day: '2026-12-06', born: 0 }), 'born 00:00');
+  assert.equal(matchWhen({ day: '2026-12-06', born: 8440 }, true), 'born 14:04 · 6 December 2026');
+  // A server from before the born field: the day alone, or nothing.
+  assert.equal(matchWhen({ day: '2026-12-06' }, true), '6 December 2026');
+  assert.equal(matchWhen({ day: '2026-12-06' }), '');
+  assert.equal(matchWhen({ day: '2026-12-06', born: null }), '');
+  assert.equal(matchWhen(null), '');
 });
 
 test('matchesOf reads the find response', () => {

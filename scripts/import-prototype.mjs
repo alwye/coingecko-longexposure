@@ -16,8 +16,13 @@
 // (paged back at most --read-pages pages, default 20); and the window re-reads the --window file lacks. Progress is saved as it goes (mintage.json,
 // mintage-reads.jsonl, reads/), so a second run resumes. --checks-only stops after the checks.
 // Last, it builds 2026-12-06 (day.json, names.json, tokens.json; poster and og image when the renderer
-// is there) and marks it complete when every token is read and checked (--force-complete: anyway).
-// A complete day with nothing new is left as it is (--rebuild: build it and its images again).
+// is there) with the trade ends in ends/2026-12-06.jsonl when the folder has them (scripts/trade-ends.mjs),
+// and marks it complete when every token is read and checked (--force-complete: anyway). A complete day
+// with nothing new is left as it is (--rebuild: build it and its images again; a newer ends file counts
+// as new).
+// --proto (or PROTO_DIR) is needed only to import the prototype's files: a data folder that has its
+// births already is used as it is without it (the window targets are then not checked again, so the
+// day keeps the complete mark it had).
 // Safe to run again: rows and reads already in the folder are not added twice.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +39,8 @@ const flag = (name) => args.includes(name);
 const DAY = '2026-12-06';
 // --data is taken from where you are; DATA_DIR, as the server takes it, from the app folder.
 const dataDir = opt('--data', null) ? path.resolve(opt('--data')) : path.resolve(root, process.env.DATA_DIR || 'data');
-const proto = path.resolve(opt('--proto', process.env.PROTO_DIR || '/private/tmp/claude-501/s/687835215951/scratchpad/lx'));
+const protoArg = opt('--proto', process.env.PROTO_DIR || null);
+const proto = protoArg ? path.resolve(protoArg) : null;
 const rpcUrl = opt('--rpc', 'https://solana-rpc.publicnode.com');
 const rate = Number(opt('--rate', '2'));
 const mintPages = Number(opt('--mint-pages', '3'));
@@ -55,17 +61,31 @@ const { runningServer } = await import('../src/app.js');
 const { dayOf, dayStart, mapLimit, DAY_S } = await import('../src/util.js');
 
 const say = (...a) => console.log(`${new Date().toISOString().slice(11, 19)}`, ...a);
+const windowArg = opt('--window', null);
 const files = {
-  births: path.join(proto, 'births-all.jsonl'),
-  tokens: path.join(proto, 'day1206', 'tokens.json'),
-  reads: path.join(proto, 'day1206', 'lifespans.jsonl'),
-  log: path.join(proto, 'lifespans.log'),
-  window: path.resolve(opt('--window', path.join(proto, 'day1206', 'window6dec.jsonl'))),
+  births: proto && path.join(proto, 'births-all.jsonl'),
+  tokens: proto && path.join(proto, 'day1206', 'tokens.json'),
+  reads: proto && path.join(proto, 'day1206', 'lifespans.jsonl'),
+  log: proto && path.join(proto, 'lifespans.log'),
+  window: windowArg ? path.resolve(windowArg) : proto && path.join(proto, 'day1206', 'window6dec.jsonl'),
 };
-for (const [k, f] of Object.entries(files)) {
-  if (k !== 'log' && k !== 'window' && !fs.existsSync(f)) {
-    console.error(`Missing ${f}. Pass --proto <prototype folder>.`);
-    process.exit(2);
+if (proto) {
+  for (const [k, f] of Object.entries(files)) {
+    if (k !== 'log' && k !== 'window' && !fs.existsSync(f)) {
+      console.error(`Missing ${f}. Pass --proto <prototype folder>.`);
+      process.exit(2);
+    }
+  }
+} else if (!hasBirths(dataDir)) {
+  console.error(`${dataDir} has no births yet. Pass --proto <prototype folder> (or set PROTO_DIR) to import the prototype's recordings.`);
+  process.exit(2);
+}
+
+function hasBirths(dir) {
+  try {
+    return fs.readdirSync(path.join(dir, 'births')).some((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f));
+  } catch {
+    return false;
   }
 }
 const other = runningServer(dataDir);
@@ -78,33 +98,41 @@ const D0 = dayStart(DAY);
 const D1 = D0 + DAY_S;
 const store = new Store(dataDir);
 store.loadBirths(store.birthDays());
-store.loadReads(store.listDayFiles('reads'));
+// Reads, volume and trade ends, by token birth day.
+store.loadReads([...new Set([...store.listDayFiles('reads'), ...store.listDayFiles('ends')])]);
+if (!proto) say(`no --proto: the prototype's files are not read; ${dataDir} is used as it is`);
 
 // 1. Births: the row fields the server keeps.
 const KEEP = ['pool', 'dex', 't', 'mint', 'quote', 'sym', 'name', 'img', 'cgId', 'vol', 'tx24', 'fdv', 'mcap', 'res', 'price', 'readAt'];
 const rows = [];
-readJsonl(files.births, (r) => {
-  if (typeof r?.pool === 'string' && typeof r.mint === 'string' && Number.isFinite(r.t) && r.t >= BIRTHS_FROM) rows.push(Object.fromEntries(KEEP.map((k) => [k, r[k] ?? null])));
-});
+if (proto) {
+  readJsonl(files.births, (r) => {
+    if (typeof r?.pool === 'string' && typeof r.mint === 'string' && Number.isFinite(r.t) && r.t >= BIRTHS_FROM) rows.push(Object.fromEntries(KEEP.map((k) => [k, r[k] ?? null])));
+  });
+}
 const added = store.addBirths(rows);
 // Anything new since the last run: births, reads, flags, mint ages.
 let changes = added;
-const state = store.readState();
-state.births ??= {};
-state.births.coveredFrom = Number.isFinite(state.births.coveredFrom) ? Math.min(state.births.coveredFrom, BIRTHS_FROM) : BIRTHS_FROM;
-state.births.gaps ??= [];
-state.births.imported = { from: 'prototype', rows: rows.length, newest: rows.reduce((m, r) => Math.max(m, r.t), 0) };
-store.writeState(state);
-say(`births: ${rows.length} rows read, ${added} new; ${store.rows.size} in the folder`);
+if (proto) {
+  const state = store.readState();
+  state.births ??= {};
+  state.births.coveredFrom = Number.isFinite(state.births.coveredFrom) ? Math.min(state.births.coveredFrom, BIRTHS_FROM) : BIRTHS_FROM;
+  state.births.gaps ??= [];
+  state.births.imported = { from: 'prototype', rows: rows.length, newest: rows.reduce((m, r) => Math.max(m, r.t), 0) };
+  store.writeState(state);
+  say(`births: ${rows.length} rows read, ${added} new; ${store.rows.size} in the folder`);
+} else {
+  say(`births: ${store.rows.size} in the folder`);
+}
 
 // 2. Canonical flags kept by the prototype.
-const protoTokens = JSON.parse(fs.readFileSync(files.tokens, 'utf8'));
+const protoTokens = proto ? JSON.parse(fs.readFileSync(files.tokens, 'utf8')) : [];
 const flags = [];
 for (const t of protoTokens) for (const p of t.pools ?? []) if (p.dex === 'pumpswap' && typeof p.canonical === 'boolean') flags.push([p.pool, p.canonical]);
 changes += store.setCanonical(flags);
 store.flush();
 const pumpswap = [...store.rows.values()].filter((r) => r.dex === 'pumpswap').map((r) => r.pool);
-say(`canonical: ${flags.length} flags from tokens.json; ${pumpswap.filter((p) => !store.canonical.has(p)).length} of ${pumpswap.length} PumpSwap pools still unknown`);
+say(`canonical: ${proto ? `${flags.length} flags from tokens.json; ` : ''}${pumpswap.filter((p) => !store.canonical.has(p)).length} of ${pumpswap.length} PumpSwap pools still unknown`);
 
 // 3. Reads. The prototype kept no read time per row; its log has the count of rows written every
 // 30 s, so each row gets the last tick before it was written (a lower bound), and never earlier
@@ -140,14 +168,14 @@ function readTimes(logFile) {
     },
   };
 }
-const times = readTimes(files.log);
+const times = proto ? readTimes(files.log) : null;
 const birthOf = new Map();
 for (const r of store.rows.values()) if (!birthOf.has(r.mint) || r.t < birthOf.get(r.mint)) birthOf.set(r.mint, r.t);
 const readLines = new Map();
 let index = 0;
 let protoReads = 0;
 const protoRows = [];
-readJsonl(files.reads, (r) => {
+if (proto) readJsonl(files.reads, (r) => {
   const i = index++;
   if (typeof r?.pool !== 'string' || !Number.isFinite(r.t)) return;
   protoReads++;
@@ -170,7 +198,7 @@ for (const [day, lines] of readLines) {
   newReads += lines.length;
 }
 changes += newReads;
-say(`reads: ${protoReads} rows in lifespans.jsonl, ${newReads} new (read times from ${times.method})`);
+if (proto) say(`reads: ${protoReads} rows in lifespans.jsonl, ${newReads} new (read times from ${times.method})`);
 
 // 3b. The window re-read (SPEC 6j). A line: {pool, mint, born, t, kind: 'early'|'capped', pages,
 // reachedMid, full, win: [[blockTime, burn]], inday?: {n, last, prof}}; burn 1 the burn, 0 checked and
@@ -226,7 +254,9 @@ function windowLine(w, at) {
   return line;
 }
 
-if (fs.existsSync(files.window)) {
+if (!proto) {
+  say('window: targets not checked (they come from the prototype\'s reads)');
+} else if (files.window && fs.existsSync(files.window)) {
   const at = Math.floor(fs.statSync(files.window).mtimeMs / 1000);
   const lines = [];
   let seen = 0;
@@ -368,7 +398,7 @@ if (chain) {
   // Window targets the window file lacks (its job could not read some transactions): read here the
   // same way, only when the file is complete.
   const missing = [...targets.values()].filter((w) => !haveWindow.has(w.pool));
-  const windowDone = fs.existsSync(files.window) && /^done/m.test(readText(path.join(path.dirname(path.dirname(files.window)), 'window6dec.log')));
+  const windowDone = !!files.window && fs.existsSync(files.window) && /^done/m.test(readText(path.join(path.dirname(path.dirname(files.window)), 'window6dec.log')));
   if (missing.length && (windowDone || flag('--window-now')) && !flag('--checks-only')) {
     let ok = 0;
     await mapLimit(missing, Math.max(2, Math.ceil(rate)), async (w) => {
@@ -468,7 +498,10 @@ changes += tokenLines.length;
 
 // 6. The day.
 const dayFile = path.join(store.dayDir(DAY), 'day.json');
-const upToDate = !changes && store.isComplete(DAY) && fs.existsSync(dayFile) && !flag('--rebuild') && !flag('--force-complete');
+// Trade ends written after the day was built are new.
+const endsFile = store.file('ends', `${DAY}.jsonl`);
+const endsNewer = fs.existsSync(endsFile) && (!fs.existsSync(dayFile) || fs.statSync(endsFile).mtimeMs > fs.statSync(dayFile).mtimeMs);
+const upToDate = !changes && !endsNewer && store.isComplete(DAY) && fs.existsSync(dayFile) && !flag('--rebuild') && !flag('--force-complete');
 if (upToDate) {
   const s = JSON.parse(fs.readFileSync(dayFile, 'utf8')).stats;
   say(`${DAY}: complete, nothing new (${s.born} tokens born, ${s.read} read); left as it is (--rebuild to build it again)`);
@@ -476,18 +509,21 @@ if (upToDate) {
   const pending = tokens.filter((t) => t.pending).length;
   const unreadTokens = tokens.filter((t) => !store.tokenReads.has(t.mint)).length;
   const noWindow = [...targets.keys()].filter((p) => !haveWindow.has(p)).length;
-  const ready = pending === 0 && noWindow === 0 && readsDone(tokens.map((t) => store.tokenReads.get(t.mint) ?? null), D1);
+  // Without the prototype the window targets are not known: the day keeps the mark it had.
+  const windowOk = proto ? noWindow === 0 : store.isComplete(DAY);
+  const ready = pending === 0 && windowOk && readsDone(tokens.map((t) => store.tokenReads.get(t.mint) ?? null), D1);
   const complete = ready || flag('--force-complete');
   // A token whose mint age is still unknown is not kept as born until it is resolved.
   const kept = tokens.filter((t) => !t.ageUnknown);
   const leftOut = { ...(classified.skippedByDay[DAY] ?? {}), ...(kept.length < tokens.length ? { unresolved: tokens.length - kept.length } : {}) };
   const nowS = Math.floor(Date.now() / 1000);
-  const built = buildDay({ day: DAY, tokens: kept, reads: store.reads, volume: store.volume, nowS, complete, mode: 'live', leftOut, tokenReads: store.tokenReads });
+  const built = buildDay({ day: DAY, tokens: kept, reads: store.reads, volume: store.volume, ends: store.ends, nowS, complete, mode: 'live', leftOut, tokenReads: store.tokenReads });
   store.writeDay(DAY, { 'day.json': built.model, 'names.json': built.names, 'tokens.json': built.details });
   if (complete) store.markComplete(DAY, { born: built.model.stats.born, read: built.model.stats.read, imported: true, forced: !ready });
   else store.unmarkComplete(DAY);
   const s = built.model.stats;
-  say(`${DAY}: ${s.born} tokens born (${s.pumpfun} on pump.fun), ${s.read} read, ${unreadTokens} without a finished read, ${pending} waiting for a check, ${noWindow} window targets not read; left out: ${JSON.stringify(s.leftOut ?? {})}`);
+  say(`${DAY}: ${s.born} tokens born (${s.pumpfun} on pump.fun), ${s.read} read, ${unreadTokens} without a finished read, ${pending} waiting for a check, ${proto ? `${noWindow} window targets not read` : 'window targets not checked'}; left out: ${JSON.stringify(s.leftOut ?? {})}`);
+  say(`${DAY}: trade ends for ${s.ends.pools} of ${s.ends.readPools} read pools${endsNewer ? ' (the ends file is newer than the last build)' : ''}`);
   say(`${DAY}: median ${s.medianMin} min, quiet within 10 min ${s.quiet10}, within 60 min ${s.quiet60}, in the hour after midnight ${s.pastMidnight}, moved to PumpSwap before midnight ${s.graduated}, capped (counts are floors) ${s.capped}`);
   say(`${DAY}: ${complete ? (ready ? 'complete' : 'marked complete (forced)') : 'not complete yet: run again when the reads are in'}`);
 }

@@ -131,19 +131,39 @@ export function originOf(req, publicUrl) {
   return `${proto === 'https' ? 'https' : 'http'}://${host}`;
 }
 
+// Under ten, one decimal ("2.7", "2" for 2.0); whole numbers from ten up.
+const tenths = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v)));
+
+// The median in words, as the page and the images say it (public/findings.js fmtDur, render
+// medianText): seconds under two minutes (the model keeps tenths of a minute, so 3 at least), one
+// decimal under ten, "37 minutes", "2.5 hours".
+export function medianWords(min) {
+  if (!Number.isFinite(min) || min < 0) return '';
+  if (min < 2) return `${Math.max(3, Math.round(min * 60))} seconds`;
+  if (min < 90) return `${tenths(min)} minutes`;
+  return `${tenths(min / 60)} hours`;
+}
+
+// Whether a day's lines end at trades (public/findings.js tradeEnds): a finished day, or a day in
+// progress whose read pools nearly all have their trade end (stats.ends). Until then a line ends at
+// the token's newest transaction. A model without stats.ends is taken as it is.
+export function tradeEnds(model) {
+  const e = model?.stats?.ends;
+  if (!model || model.complete !== false || !e) return true;
+  return Number.isFinite(e.pools) && e.readPools > 0 && e.pools >= 0.9 * e.readPools;
+}
+
 // The finding of a day in plain sentences, from its stats.
 export function dayFinding(model) {
   const s = model.stats ?? {};
   const date = longDate(model.day);
   const lines = [model.complete ? `${fmt(s.born)} tokens were born on Solana on ${date}.` : `So far ${fmt(s.born)} tokens were born on Solana on ${date}.`];
   if (s.read && Number.isFinite(s.medianMin)) {
-    // The same words as the page and the poster; while some tokens are not read yet, of those read.
-    const n = Math.round(s.medianMin);
-    const words = s.medianMin >= 90 ? `${(s.medianMin / 60).toFixed(1)} hours` : s.medianMin < 1 ? 'under a minute' : n === 1 ? '1 minute' : `${fmt(n)} minutes`;
-    lines.push(`${s.read >= s.born ? 'Half' : 'Half of those read so far'} went quiet within ${words}.`);
+    // While some tokens are not read yet, of those read.
+    lines.push(`${s.read >= s.born ? 'Half' : 'Half of those read so far'} went quiet within ${medianWords(s.medianMin)}.`);
   }
   // Before the day is finished, the count after midnight is only shown once there is one.
-  if (s.read && (model.complete || s.pastMidnight > 0)) lines.push(`${fmt(s.pastMidnight)} had a transaction ${afterMidnight(s)}.`);
+  if (s.read && (model.complete || s.pastMidnight > 0)) lines.push(`${fmt(s.pastMidnight)} ${tradeEnds(model) ? 'traded' : 'had a transaction'} ${afterMidnight(s)}.`);
   const gaps = gapsText(model);
   if (gaps) lines.push(gaps);
   return lines.join(' ');
@@ -167,13 +187,17 @@ export function pageMeta({ kind, entry = null, token = null, tokenDay = null, or
     const name = token.sym ? `$${token.sym}` : token.mint.slice(0, 8);
     title = `${name} · ${site}`;
     const parts = [`Born ${hhmm(Date.parse(token.born) / 1000)} UTC on ${longDate(token.day)} on ${venueName(token.venue)}.`];
+    // A day whose trade ends are not read yet names the token's newest transaction (without the
+    // model, the payload's lastTx is taken for a last trade, as on a finished day).
+    const trade = !tokenDay || tradeEnds(tokenDay);
     if (token.lastTx) {
-      // The day is the photograph (SPEC change 6a): the last transaction of the day. A model from
-      // before that rule can name a later one, with its date.
+      // The day is the photograph (SPEC change 6a): the last trade of the day. A model from before
+      // that rule can name a later one, with its date.
       const last = Date.parse(token.lastTx) / 1000;
-      parts.push(last >= dayStart(token.day) + 86400 ? `Last transaction seen at ${hhmm(last)} UTC on ${longDate(token.lastTx.slice(0, 10))}.` : `Last transaction that day at ${hhmm(last)} UTC.`);
+      const what = trade ? 'Last trade' : 'Newest transaction';
+      parts.push(last >= dayStart(token.day) + 86400 ? `${what} seen at ${hhmm(last)} UTC on ${longDate(token.lastTx.slice(0, 10))}.` : `${what} that day at ${hhmm(last)} UTC.`);
     }
-    if (token.pastMidnight) parts.push(`It had a transaction ${afterMidnight(tokenDay?.stats)}.`);
+    if (token.pastMidnight) parts.push(`It ${trade ? 'traded' : 'had a transaction'} ${afterMidnight(tokenDay?.stats)}.`);
     const capped = cappedToken(token, tokenDay);
     parts.push(`${fmt(token.tx)}${capped ? '+' : ''} ${token.tx === 1 && !capped ? 'transaction' : 'transactions'} read.`);
     description = parts.join(' ');

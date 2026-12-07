@@ -7,7 +7,9 @@ import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { originOf, injectMeta, pageMeta, dayFinding, gapsText, afterMidnight, createServer, IDLE_MS } from '../src/routes.js';
+import { originOf, injectMeta, pageMeta, dayFinding, gapsText, afterMidnight, createServer, IDLE_MS, medianWords, tradeEnds } from '../src/routes.js';
+import { medianText } from '../src/render/index.js';
+import { fmtDur } from '../public/findings.js';
 import { fx, DAY, TINY_PNG, fixtureDataDir } from './helpers/pipeline-day.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,14 +103,15 @@ test('pages carry the title and the og and twitter meta of what they show', asyn
   assert.match(tok.text, /Born 02:21 UTC on 6 December 2026 on pump\.fun\./);
   // A count that is a floor (the day model's capped, SPEC change 6f) shows '+'.
   assert.ok(tok.text.includes(`${data.model.tx[i].toLocaleString('en-US')}${data.model.capped[i] === 1 ? '+' : ''} transactions read.`));
-  // A token with a transaction in the hour after midnight (SPEC change 6b): its last transaction of
-  // the day, then the window.
+  // A token that traded in the hour after midnight (SPEC change 6b): its last trade of the day,
+  // then the window.
   const k = data.model.past.indexOf(1);
-  assert.ok(k >= 0, 'the fixture day has a token with a transaction after midnight');
+  assert.ok(k >= 0, 'the fixture day has a token that traded after midnight');
   const past = await request(`/t/${data.names.mint[k]}`);
   const lastIso = new Date(data.details.last[k] * 1000).toISOString();
-  assert.ok(past.text.includes(`Last transaction that day at ${lastIso.slice(11, 16)} UTC. It had a transaction in the hour after midnight.`), past.text.slice(0, 2000));
-  assert.match(home.text, /\d+ had a transaction in the hour after midnight\./);
+  assert.ok(past.text.includes(`Last trade that day at ${lastIso.slice(11, 16)} UTC. It traded in the hour after midnight.`), past.text.slice(0, 2000));
+  assert.match(home.text, /\d+ traded in the hour after midnight\./);
+  assert.ok(!/had a transaction|[Ll]ast transaction/.test(home.text + past.text), 'trades, not transactions, end a line');
 
   assert.equal((await request('/d/2026-12-05')).status, 404);
   assert.equal((await request(`/t/${UNKNOWN}`)).status, 404);
@@ -320,9 +323,16 @@ test('origin and meta helpers', () => {
     dayFinding({ day: DAY, complete: false, stats: { born: 1234, read: 1000, medianMin: 17.94, pastMidnight: 0 } }),
     'So far 1,234 tokens were born on Solana on 6 December 2026. Half of those read so far went quiet within 18 minutes.',
   );
+  // Under two minutes the median is said in seconds (the model keeps tenths of a minute: 3 at least).
   assert.equal(
     dayFinding({ day: DAY, complete: true, stats: { born: 2, read: 2, medianMin: 0.4, pastMidnight: 0 } }),
-    '2 tokens were born on Solana on 6 December 2026. Half went quiet within under a minute. 0 had a transaction after midnight.',
+    '2 tokens were born on Solana on 6 December 2026. Half went quiet within 24 seconds. 0 traded after midnight.',
+  );
+  // Under ten minutes it keeps its tenth: 6 Dec's median is 2.7 minutes, and "3 minutes" would round it up by a ninth.
+  const median = (m) => dayFinding({ day: DAY, complete: true, stats: { born: 2, read: 2, medianMin: m } }).match(/within (.*?)\.(?: |$)/)[1];
+  assert.deepEqual(
+    [0, 0.1, 0.8, 1, 1.9, 2, 2.4, 2.7, 9.94, 17.8, 89.6, 90, 150, 1440].map(median),
+    ['3 seconds', '6 seconds', '48 seconds', '60 seconds', '114 seconds', '2 minutes', '2.4 minutes', '2.7 minutes', '9.9 minutes', '18 minutes', '90 minutes', '1.5 hours', '2.5 hours', '24 hours'],
   );
 });
 
@@ -331,10 +341,10 @@ test('meta copy follows the data rules: the hour after midnight, births not read
   assert.equal(afterMidnight({ pastWindowMin: 60 }), 'in the hour after midnight');
   assert.equal(afterMidnight({ pastWindowMin: 120 }), 'in the 2 hours after midnight');
   assert.equal(afterMidnight({}), 'after midnight');
-  const stats = { born: 40798, read: 40798, medianMin: 17.9, pastMidnight: 3402, pastWindowMin: 60 };
+  const stats = { born: 12345, read: 12345, medianMin: 17.9, pastMidnight: 1234, pastWindowMin: 60 };
   assert.equal(
     dayFinding({ day: DAY, complete: true, stats }),
-    '40,798 tokens were born on Solana on 6 December 2026. Half went quiet within 18 minutes. 3,402 had a transaction in the hour after midnight.',
+    '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 18 minutes. 1,234 traded in the hour after midnight.',
   );
   // SPEC change 6i: births that were not read are said, on the day page's description too.
   const gaps = [{ from: '2026-12-06T03:10:20Z', to: '2026-12-06T03:41:00Z' }, { from: '2026-12-06T23:50:00Z', to: '2026-12-07T00:20:00Z' }];
@@ -348,16 +358,47 @@ test('meta copy follows the data rules: the hour after midnight, births not read
   const token = { mint: P.grad, index: 1, sym: 'AAA', day: DAY, born: '2026-12-06T02:21:01Z', lastTx: '2026-12-06T23:59:00Z', venue: 'pump-fun', tx: 1000, pastMidnight: true, pools: [{ full: true }, { full: true }] };
   const tokenDay = { stats, capped: [0, 1, 0] };
   const meta = pageMeta({ kind: 'token', token, tokenDay, origin: ORIGIN, pathname: `/t/${P.grad}` });
-  assert.ok(meta.html.includes('Last transaction that day at 23:59 UTC. It had a transaction in the hour after midnight. 1,000+ transactions read.'), meta.html);
+  assert.ok(meta.html.includes('Last trade that day at 23:59 UTC. It traded in the hour after midnight. 1,000+ transactions read.'), meta.html);
   // The model's capped wins over the payload and the pools.
   const plainCount = pageMeta({ kind: 'token', token: { ...token, index: 0, tx: 1, pastMidnight: false, capped: true, pools: [{ full: false }] }, tokenDay, origin: ORIGIN });
-  assert.ok(plainCount.html.includes('Last transaction that day at 23:59 UTC. 1 transaction read.'), plainCount.html);
+  assert.ok(plainCount.html.includes('Last trade that day at 23:59 UTC. 1 transaction read.'), plainCount.html);
   // Without the model: the payload's capped, else the pools' reads.
   assert.ok(pageMeta({ kind: 'token', token: { ...token, tx: 12, capped: true, pools: [] }, origin: ORIGIN }).html.includes('12+ transactions read.'));
   assert.ok(pageMeta({ kind: 'token', token: { ...token, tx: 12, pools: [{ full: false }] }, origin: ORIGIN }).html.includes('12+ transactions read.'));
   assert.ok(pageMeta({ kind: 'token', token: { ...token, tx: 12 }, origin: ORIGIN }).html.includes('12 transactions read.'));
-  // A model from before the rule: a last transaction after the day, with its date.
-  assert.ok(pageMeta({ kind: 'token', token: { ...token, lastTx: '2026-12-07T00:31:00Z' }, origin: ORIGIN }).html.includes('Last transaction seen at 00:31 UTC on 7 December 2026.'));
+  // A model from before the rule: a last trade after the day, with its date.
+  assert.ok(pageMeta({ kind: 'token', token: { ...token, lastTx: '2026-12-07T00:31:00Z' }, origin: ORIGIN }).html.includes('Last trade seen at 00:31 UTC on 7 December 2026.'));
+});
+
+test('a day whose trade ends are not read yet names the newest transaction in its meta', () => {
+  // The hour after midnight is over; the pools are checked for their last trade after 01:00 UTC (stats.ends).
+  const stats = { born: 12345, read: 12345, medianMin: 12.7, pastMidnight: 1234, pastWindowMin: 60, ends: { pools: 0, readPools: 13000 } };
+  const reading = { day: DAY, complete: false, asOf: '2026-12-07T00:40:00Z', stats };
+  assert.equal(tradeEnds(reading), false);
+  assert.equal(dayFinding(reading), 'So far 12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 13 minutes. 1,234 had a transaction in the hour after midnight.');
+  const token = { mint: P.grad, index: 1, sym: 'AAA', day: DAY, born: '2026-12-06T02:21:01Z', lastTx: '2026-12-06T23:59:00Z', venue: 'pump-fun', tx: 12, pastMidnight: true, pools: [] };
+  const meta = pageMeta({ kind: 'token', token, tokenDay: { ...reading, capped: [0, 0] }, origin: ORIGIN, pathname: `/t/${P.grad}` });
+  assert.ok(meta.html.includes('Newest transaction that day at 23:59 UTC. It had a transaction in the hour after midnight. 12 transactions read.'), meta.html);
+  assert.doesNotMatch(meta.html, /Last trade|traded/);
+  // Once nearly every read pool has its trade end (90%), the finished day's words.
+  const ended = { ...reading, stats: { ...stats, ends: { pools: 11700, readPools: 13000 } } };
+  assert.equal(tradeEnds(ended), true);
+  assert.match(dayFinding(ended), /1,234 traded in the hour after midnight\.$/);
+  assert.ok(pageMeta({ kind: 'token', token, tokenDay: { ...ended, capped: [0, 0] }, origin: ORIGIN }).html.includes('Last trade that day at 23:59 UTC. It traded in the hour after midnight.'));
+  // A finished day, and a model from before stats.ends, say "traded".
+  assert.equal(tradeEnds({ day: DAY, complete: true, stats: {} }), true);
+  assert.equal(tradeEnds({ day: DAY, complete: false, stats: {} }), true);
+});
+
+test('the median reads the same in the page, the images and the meta', () => {
+  for (const m of [0, 0.05, 0.8, 1.99, 2, 2.04, 2.7, 9.94, 9.96, 17.8, 27.1, 89.4, 89.6, 90, 150, 600, 1439.9]) {
+    const page = fmtDur(m);
+    assert.equal(medianText(m), page, `poster at ${m}`);
+    assert.equal(medianWords(m), page, `meta at ${m}`);
+  }
+  assert.equal(medianWords(2.7), '2.7 minutes');
+  assert.equal(medianWords(2), '2 minutes');
+  assert.equal(medianWords(120), '2 hours');
 });
 
 test('a ticker with $ or & is written as text, not read as a replacement pattern', () => {

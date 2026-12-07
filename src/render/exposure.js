@@ -161,7 +161,7 @@ export function developToken(model, i, g, w, h) {
   drawTrail(thread, lg, model, i, null, 1, (c) => new Float32Array(c.length).fill(lit.floorLight), TOKEN_WHITE);
   const floor = blur(thread.buf, rect.w, rect.h, Math.sqrt(Math.max(0.01, lit.floorWidth * lit.floorWidth - 1 / 6)));
   for (let k = 0; k < line.length; k++) film.buf[k] = line[k] + floor[k];
-  // The head: where the trail ends (its newest transaction of the day, or midnight).
+  // The head: where the trail ends (its last trade of the day, or midnight).
   const hx = lg.cx + arc.rad * Math.sin(arc.a1), hy = lg.cy - arc.rad * Math.cos(arc.a1);
   const grad = model.grad ? model.grad[i] : -1;
   const col = groupColour(grp, grp === 0 && grad >= 0 && grad < TENTHS_PER_DAY && arc.t1 >= grad);

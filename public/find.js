@@ -1,6 +1,6 @@
 // Reading the photograph: the trail under the pointer, the search field and the token card.
 import * as S from './style.js';
-import { fmtInt, fmtUsd, hhmm, dateLong, dayOver, afterMidnight, pastOf, cappedOf, countText, GROUP_LABEL } from './findings.js';
+import { fmtInt, fmtUsd, hhmm, dateLong, dayOver, afterMidnight, pastOf, cappedOf, countText, tickerLine, endWords, GROUP_LABEL } from './findings.js';
 
 export const ATTRIBUTION = Object.freeze({ text: 'Data by Coingecko API', href: 'https://www.coingecko.com/en/api' });
 
@@ -54,7 +54,7 @@ export function nearest(index, prep, geo, x, y, maxPx = 9) {
   return best;
 }
 
-/** Minutes as a duration for labels: "under a minute", "37 min", "4 h 14 min". */
+/** Minutes as a duration for labels: "under a minute", "37 min", "4 h 14 min" (birth to last trade). */
 export function durText(min) {
   if (!(min >= 1)) return 'under a minute';
   if (min < 90) return `${Math.round(min)} min`;
@@ -82,15 +82,19 @@ export function readCapped(detail) {
 /** When a token moved to PumpSwap: "15:20" in the day, "after midnight" when the model caps it at 24:00. */
 export const movedAt = (min, utc = false) => (min >= DAY ? 'after midnight' : `${hhmm(min)}${utc ? ' UTC' : ''}`);
 
-/** The lines of the hover label for token i (counts with "+" from model.capped). */
+/**
+ * The lines of the hover label for token i (counts with "+" from model.capped). A day whose lines do
+ * not end at trades yet (findings.js tradeEnds) names the newest transaction instead.
+ */
 export function tipFacts(model, prep, i) {
   const out = [`born ${hhmm(prep.born[i])}`];
   if (prep.end[i] < 0) { out.push('not read yet'); return out; }
   const past = pastOf(model, i);
-  if (past) out.push(`had a transaction ${afterMidnight(model.stats)}`);
+  const w = endWords(model);
+  if (past) out.push(`${w.did} ${afterMidnight(model.stats)}`);
   else {
-    out.push(`last transaction ${hhmm(prep.end[i])}`);
-    out.push(`first to last transaction ${durText(prep.end[i] - prep.born[i])}`);
+    out.push(`${w.last} ${hhmm(prep.end[i])}`);
+    out.push(`birth to ${w.last} ${durText(prep.end[i] - prep.born[i])}`);
   }
   out.push(`${txText(prep.tx[i], cappedOf(model, i))}${past ? ' by midnight' : ''}`);
   if (prep.grad[i] >= 0) out.push(`moved to PumpSwap ${movedAt(prep.grad[i])}`);
@@ -105,6 +109,16 @@ export function matchesOf(body) {
   if (body && Array.isArray(body.matches)) return body.matches;
   if (body && Array.isArray(body.results)) return body.results;
   return [];
+}
+
+/**
+ * A search match's time of birth, as the hover label says it: "born 14:04" from its born (tenths of a
+ * minute of its day, UTC), with the date when the matches span several days; '' when unknown.
+ */
+export function matchWhen(m, withDay = false) {
+  const born = m && Number.isFinite(m.born) && m.born >= 0 ? `born ${hhmm(m.born / 10)}` : '';
+  const day = withDay && m && m.day ? dateLong(m.day) : '';
+  return [born, day].filter(Boolean).join(' · ');
 }
 
 /**
@@ -150,7 +164,8 @@ export function initFind(form, { onPick, capped = null }) {
       list.hidden = false;
       return;
     }
-    // Many tokens share a ticker: the transactions read tell them apart; the day shows when there are several.
+    // Many tokens share a ticker: the transactions read and the time of birth tell them apart; the day
+    // shows when there are several.
     const days = new Set(items.map((m) => m.day)).size;
     items.forEach((m, k) => {
       const li = document.createElement('li');
@@ -159,10 +174,12 @@ export function initFind(form, { onPick, capped = null }) {
       const b = document.createElement('b');
       b.textContent = m.sym || 'no ticker';
       const s = document.createElement('span');
-      s.textContent = [m.name, days > 1 ? m.day : ''].filter(Boolean).join(' · ');
+      s.textContent = m.name || '';
       const d = document.createElement('small');
       d.textContent = (m.tx != null && txText(Number(m.tx), matchCapped(m, capped))) || (days > 1 ? '' : m.day || '');
-      li.append(b, s, d);
+      const when = document.createElement('em');
+      when.textContent = matchWhen(m, days > 1);
+      li.append(b, s, d, when);
       li.addEventListener('pointerdown', (e) => { e.preventDefault(); pick(m); });
       list.append(li);
     });
@@ -203,9 +220,9 @@ const isoMinute = (iso, day) => {
 };
 
 /**
- * Birth and last transaction of token i in minutes of the day. The token payload's times (to the second)
- * when they are known and inside the day, else the day model's. last is null when the token had a
- * transaction after midnight (the day model does not say which was its last) or was not read.
+ * Birth and last trade of token i in minutes of the day. The token payload's times (to the second)
+ * when they are known and inside the day, else the day model's. last is null when the token traded
+ * after midnight (the day model does not say which was its last trade) or was not read.
  */
 export function lifeOf(model, prep, i, detail = null) {
   let born = prep.born[i];
@@ -222,15 +239,17 @@ export function lifeOf(model, prep, i, detail = null) {
 export function cardFacts(model, prep, i, detail) {
   const f = [];
   const venue = S.venueName(detail?.venue || (model.venues ? model.venues[model.venue[i]] : ''));
+  const w = endWords(model);
+  const Last = `${w.last[0].toUpperCase()}${w.last.slice(1)}`;
   f.push(['Born', `${hhmm(prep.born[i])} UTC`]);
   if (venue) f.push(['First pool', venue]);
-  if (prep.end[i] < 0) { f.push(['Last transaction', 'not read yet']); return f; }
+  if (prep.end[i] < 0) { f.push([Last, 'not read yet']); return f; }
   const past = pastOf(model, i);
-  if (past) f.push(['Last transaction', 'after midnight']);
+  if (past) f.push([Last, 'after midnight']);
   else {
     const { born, last } = lifeOf(model, prep, i, detail);
-    f.push(['Last transaction', `${hhmm(last)} UTC`]);
-    f.push(['First to last transaction', durText(last - born)]);
+    f.push([Last, `${hhmm(last)} UTC`]);
+    f.push([`Birth to ${w.last}`, durText(last - born)]);
   }
   f.push(['Transactions', `${countText(prep.tx[i], cappedOf(model, i, readCapped(detail)))}${past ? ' by midnight' : ''}`]);
   if (prep.grad[i] >= 0) f.push(['Moved to PumpSwap', movedAt(prep.grad[i], true)]);
@@ -238,28 +257,31 @@ export function cardFacts(model, prep, i, detail) {
   return f;
 }
 
-/** A sentence under the card's facts, for a token that had a transaction after midnight; '' otherwise. */
+/** A sentence under the card's facts, for a token that traded after midnight; '' otherwise. */
 export function cardNote(model, prep, i) {
-  return prep.end[i] >= 0 && pastOf(model, i) ? `Had a transaction ${afterMidnight(model.stats)}.` : '';
+  if (!(prep.end[i] >= 0 && pastOf(model, i))) return '';
+  const did = endWords(model).did;
+  return `${did[0].toUpperCase()}${did.slice(1)} ${afterMidnight(model.stats)}.`;
 }
 
 const shortMint = (mint) => (mint && mint.length > 12 ? `${mint.slice(0, 4)}…${mint.slice(-4)}` : mint || '');
 
 /**
  * The X post for one token, from the card's facts and the day's stats:
- * "ALTC: born 14:04 UTC on 6 December 2026, last transaction 4 min later. One of 40,764 tokens born on Solana that day."
+ * "ALTC: born 14:04 UTC on 6 December 2026, last trade 4 min later. One of 40,764 tokens born on Solana that day."
  * The span is written as the card writes it (durText), so the post and the card agree.
  */
 export function tokenPostText(model, prep, i, { sym = '', mint = '', detail = null } = {}) {
   const st = model.stats || {};
   const n = Number.isFinite(st.born) ? st.born : model.n;
   const name = sym || shortMint(mint) || 'A token';
+  const w = endWords(model);
   let text = `${name}: born ${hhmm(prep.born[i])} UTC on ${dateLong(model.day)}`;
   if (prep.end[i] < 0) text += '.';
-  else if (pastOf(model, i)) text += `, had a transaction ${afterMidnight(st)}.`;
+  else if (pastOf(model, i)) text += `, ${w.did} ${afterMidnight(st)}.`;
   else {
     const { born, last } = lifeOf(model, prep, i, detail);
-    text += `, last transaction ${durText(last - born)} later.`;
+    text += `, ${w.last} ${durText(last - born)} later.`;
   }
   return `${text} One of ${fmtInt(n)} tokens born on Solana that day${dayOver(model) ? '' : ' so far'}.`;
 }
@@ -324,11 +346,12 @@ export function showCard(card, { model, prep, names, i, detail, onClose, shareUr
     dl.append(dt, dd);
   }
   card.append(dl);
-  const note = cardNote(model, prep, i);
-  if (note) {
+  // The day's names are in birth order, like the model: other tokens with this ticker, and how many came later.
+  for (const line of [cardNote(model, prep, i), tickerLine(names, i)]) {
+    if (!line) continue;
     const p = document.createElement('p');
     p.className = 'note-line';
-    p.textContent = note;
+    p.textContent = line;
     card.append(p);
   }
 

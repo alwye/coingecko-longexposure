@@ -121,6 +121,74 @@ test('page-back: a read pages with before until the previous read, and reads mer
   assert.equal(PAGE_CAP, 5);
 });
 
+test('mergeReads: reads that chain add up minute by minute; the minutes where they meet are not lost', async () => {
+  const t = DAY_END - 14 * 3600;
+  const p = { pool: 'P', mint: 'M', dex: 'pumpswap', t };
+  // One transaction a second; each read stops at the newest signature of the reads before it.
+  const all = series(t, 7300, 1, 's');
+  const upTo = (s) => all.filter((x) => x.blockTime <= s);
+  const reads = [];
+  for (const at of [t + 1230, t + 3630, t + 7230]) {
+    reads.push(await readPool(chain(upTo(at)).call, p, { nowS: () => at, prev: reads.length ? mergeReads(reads, DAY_END) : null, dayEnd: DAY_END, born: t }));
+  }
+  assert.deepEqual(reads.map((r) => [r.ok, r.full, r.until ?? false]), [[1231, true, false], [2400, true, true], [3600, true, true]]);
+  const total = (m) => m.prof.reduce((x, [, n]) => x + n, 0);
+  const m = mergeReads(reads, DAY_END);
+  // Every signature once: 1231 + 2400 + 3600, the minutes at 20:30 and 60:30 included.
+  assert.equal(total(m), 7231);
+  assert.deepEqual(m.prof.find(([min]) => min === 20), [20, 60]);
+  assert.deepEqual(m.spans, [[t, t + 7230]]);
+  assert.equal(m.full, true);
+  // Lines written before `until` was kept chain by their start: the previous reads' newest time.
+  const bare = reads.map(({ until, ...r }) => r);
+  assert.equal(total(mergeReads(bare, DAY_END)), 7231);
+  assert.equal(total(mergeReads([...bare].reverse(), DAY_END)), 7231);
+  // A capped read made with until shares no signature with the reads before it either.
+  const capped = await readPool(chain(upTo(t + 7300)).call, p, { nowS: () => t + 7300, prev: mergeReads(reads.slice(0, 2), DAY_END), dayEnd: DAY_END, born: t, limit: 1000, pageCap: 1 });
+  assert.deepEqual([capped.full, capped.until, capped.ok], [false, true, 1000]);
+  assert.equal(total(mergeReads([...reads.slice(0, 2), capped], DAY_END)), 1231 + 2400 + 1000);
+  // An older line over the same minutes overlaps them: the maximum, not the sum.
+  const old = { pool: 'P', mint: 'M', t, at: t + 7240, full: true, last: t + 7230, oldest: t, prof: m.prof };
+  assert.equal(total(mergeReads([...reads, old], DAY_END)), 7231);
+});
+
+test('mergeReads: a read made without until (after older lines) overlaps them: the per-minute maximum', async () => {
+  const t = DAY_END - 14 * 3600;
+  const p = { pool: 'P', mint: 'M', dex: 'pumpswap', t };
+  const all = series(t, 1801, 1, 's');
+  const upTo = (s) => all.filter((x) => x.blockTime <= s);
+  // An older line (no newest signature) of the first 10 minutes.
+  const { v, newest, newestT, from, pages, dayEnd, inLast, win, winBurn, winOpen, ...first } = summarise(p, upTo(t + 600), { at: t + 600 });
+  // The next read pages back past that line's newest time: its last page overlaps it.
+  const c = chain(upTo(t + 1800));
+  const r = await readPool(c.call, p, { nowS: () => t + 1800, prev: mergeReads([first], DAY_END), dayEnd: DAY_END, born: t, limit: 1000 });
+  assert.equal(c.calls.length, 2);
+  assert.equal(r.until, undefined);
+  assert.equal(r.ok, 1801);
+  const m = mergeReads([first, r], DAY_END);
+  assert.equal(m.prof.reduce((x, [, n]) => x + n, 0), 1801);
+});
+
+test('spanOf: a read whose first page waited in the RPC queue covers up to its newest signature', async () => {
+  const t = DAY_END - 14 * 3600;
+  const p = { pool: 'P', mint: 'M', dex: 'pumpswap', t };
+  const all = series(t, 7300, 1, 's');
+  const upTo = (s) => all.filter((x) => x.blockTime <= s);
+  // Stamped at t + 1200, served at t + 1230.
+  const r1 = await readPool(chain(upTo(t + 1230)).call, p, { nowS: () => t + 1200, dayEnd: DAY_END, born: t });
+  assert.deepEqual([r1.at, r1.newestT], [t + 1200, t + 1230]);
+  assert.deepEqual(spanOf(r1), [t, t + 1230]);
+  // The next read starts at that signature: one span, read in full.
+  const r2 = await readPool(chain(upTo(t + 3600)).call, p, { nowS: () => t + 3600, prev: mergeReads([r1], DAY_END), dayEnd: DAY_END, born: t });
+  assert.deepEqual([r2.from, r2.full], [t + 1230, true]);
+  const m = mergeReads([r1, r2], DAY_END);
+  assert.deepEqual(m.spans, [[t, t + 3600]]);
+  assert.equal(m.full, true);
+  assert.equal(m.prof.reduce((x, [, n]) => x + n, 0), 3601);
+  // A line without a newest time ends at its read time, as before.
+  assert.deepEqual(spanOf({ t, at: t + 600, full: true, oldest: t }), [t, t + 600]);
+});
+
 test('mergeReads: per-minute maximum over overlapping reads; older lines keep their span', () => {
   const t = 1000;
   const a = { pool: 'P', mint: 'M', t, at: t + 600, full: true, last: t + 300, oldest: t, prof: [[0, 5], [5, 2]] };

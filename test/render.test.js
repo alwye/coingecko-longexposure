@@ -94,7 +94,10 @@ test('a line whose stat is missing is left out, never invented', () => {
   assert.doesNotMatch(og, /went quiet|after midnight|not read/);
   const rich = posterLayout(full, names).texts.map((t) => t.text).join(' ');
   assert.match(rich, new RegExp(`Half went quiet within ${medianText(full.stats.medianMin)}`));
-  assert.match(rich, new RegExp(`${fmtInt(full.stats.pastMidnight)} had a transaction after midnight`));
+  assert.match(rich, new RegExp(`${fmtInt(full.stats.pastMidnight)} traded after midnight`));
+  // A line ends at a trade: the words say so.
+  assert.match(rich, /from its first pool to its last trade\./);
+  assert.doesNotMatch(rich, /had a transaction|last transaction/);
   assert.doesNotMatch(rich, /still trading|read so far|were read|not read/);
   // A complete day with tokens never read says how many were, under how to read it.
   const partial = posterLayout(reading, names);
@@ -117,14 +120,14 @@ test('after midnight is said with its window (SPEC 6b): "in the hour after midni
   const m = { ...full, stats: { ...full.stats, pastWindowMin: 60 } };
   const poster = posterLayout(m, names);
   checkLayout(poster);
-  const line = poster.texts.find((t) => t.text.includes('had a transaction'));
-  assert.equal(line.text, `${fmtInt(full.stats.pastMidnight)} had a transaction in the hour after midnight.`);
+  const line = poster.texts.find((t) => t.text.includes(' traded '));
+  assert.equal(line.text, `${fmtInt(full.stats.pastMidnight)} traded in the hour after midnight.`);
   // One sentence to a line under the lede.
   assert.ok(poster.texts.some((t) => t.text === `Half went quiet within ${medianText(full.stats.medianMin)}.`));
   // The og falls back to it when there is no median, and never on a day still in progress.
   const og = ogLayout({ ...m, stats: { ...m.stats, medianMin: null } });
   checkLayout(og);
-  assert.match(og.texts.map((t) => t.text).join(' '), new RegExp(`${fmtInt(full.stats.pastMidnight)} had a transaction in the hour`));
+  assert.match(og.texts.map((t) => t.text).join(' '), new RegExp(`${fmtInt(full.stats.pastMidnight)} traded in the hour`));
   const today = { ...m, complete: false, asOf: `${m.day}T14:20:31Z`, stats: { ...m.stats, medianMin: null } };
   assert.doesNotMatch(ogLayout(today).texts.map((t) => t.text).join(' '), /after midnight/);
 });
@@ -249,8 +252,44 @@ test('words and numbers', () => {
   assert.equal(duration(749), '12 h 29 min');
   assert.equal(duration(119.8), '2 h');
   assert.equal(medianText(36.8), '37 minutes');
-  assert.equal(medianText(1), '1 minute');
   assert.equal(medianText(150), '2.5 hours');
+  // Under two minutes, in seconds (the model keeps tenths of a minute: 3 at least), as on the page.
+  assert.equal(medianText(0.8), '48 seconds');
+  assert.equal(medianText(1), '60 seconds');
+  assert.equal(medianText(1.9), '114 seconds');
+  assert.equal(medianText(0), '3 seconds');
+  assert.equal(medianText(2), '2 minutes');
+  assert.equal(medianText(null), '');
+  // Under ten minutes with its tenth: 6 Dec 2026's 2.7 minutes is not "3 minutes".
+  assert.equal(medianText(2.7), '2.7 minutes');
+  assert.equal(medianText(9.96), '10 minutes');
+  assert.equal(medianText(17.8), '18 minutes');
+  assert.equal(medianText(120), '2 hours');
+});
+
+test('a day whose trade ends are not read yet says "newest transaction" on the poster, the og and the token image', () => {
+  // The hour after midnight is over; its pools are checked for their last trade after 01:00 UTC (stats.ends).
+  const m = { ...full, complete: false, asOf: '2026-12-07T00:40:00Z', stats: { ...full.stats, pastWindowMin: 60, ends: { pools: 0, readPools: 900 } } };
+  const poster = posterLayout(m, names);
+  checkLayout(poster);
+  const words = poster.texts.map((t) => t.text).join(' ');
+  assert.match(words, /from its first pool to its newest transaction so far\./);
+  assert.match(words, new RegExp(`${fmtInt(full.stats.pastMidnight)} had a transaction in the hour after midnight\\.`));
+  assert.doesNotMatch(words, /last trade|traded|last transaction/);
+  const og = ogLayout({ ...m, stats: { ...m.stats, medianMin: null } });
+  checkLayout(og);
+  assert.match(og.texts.map((t) => t.text).join(' '), /had a transaction in the hour after midnight\./);
+  const val = (f, label) => f.find((x) => x.label === label)?.value;
+  const quiet = m.past.findIndex((p, i) => !p && m.end[i] > m.born[i] + 600);
+  const facts = tokenFacts(m, quiet);
+  assert.equal(val(facts, 'Newest transaction'), `${hhmm(m.end[quiet])} UTC`);
+  assert.equal(val(facts, 'Last trade'), undefined);
+  // The longer label fits its cell on every kind of token.
+  for (const i of [busy, quick, quiet, m.past.indexOf(1)]) checkLayout(tokenLayout(m, names, i));
+  // Once nearly every read pool has its trade end, the finished day's words.
+  const ended = { ...m, stats: { ...m.stats, ends: { pools: 900, readPools: 900 } } };
+  assert.match(posterLayout(ended, names).texts.map((t) => t.text).join(' '), /from its first pool to its last trade\./);
+  assert.equal(val(tokenFacts(ended, quiet), 'Last trade'), `${hhmm(m.end[quiet])} UTC`);
 });
 
 test('ticker labels: emoji dropped, other scripts and look-alikes shown as the short mint', () => {
@@ -274,7 +313,7 @@ test('token facts name what is measured; floors and the time past midnight show 
   assert.ok(past >= 0);
   // After midnight, its time unknown: first to last runs to midnight at least.
   let f = tokenFacts(full, past);
-  assert.equal(val(f, 'Last transaction'), 'after midnight');
+  assert.equal(val(f, 'Last trade'), 'after midnight');
   assert.equal(val(f, 'First to last'), `${duration((14400 - full.born[past]) / 10)}+`);
   assert.equal(val(f, 'Traded for'), undefined);
   // A time in the details changes neither: an in-day one (SPEC 6a), nor a later one (older reads,
@@ -282,13 +321,13 @@ test('token facts name what is measured; floors and the time past midnight show 
   const bornS = Date.parse(`${full.day}T00:00:00Z`) / 1000 + full.born[past] * 6;
   for (const lastTx of [`${full.day}T23:10:00Z`, '2026-12-07T00:22:00Z']) {
     f = tokenFacts(full, past, { born: new Date(bornS * 1000).toISOString(), lastTx, pools: [] });
-    assert.equal(val(f, 'Last transaction'), 'after midnight');
+    assert.equal(val(f, 'Last trade'), 'after midnight');
     assert.equal(val(f, 'First to last'), `${duration((14400 - full.born[past]) / 10)}+`);
   }
   // A token that went quiet that day ignores a later time in the details (not activity of the day).
   const quiet = full.past.findIndex((p, i) => !p && full.end[i] > full.born[i] + 600);
   f = tokenFacts(full, quiet, { lastTx: '2026-12-07T03:23:17Z', pools: [] });
-  assert.equal(val(f, 'Last transaction'), `${hhmm(full.end[quiet])} UTC`);
+  assert.equal(val(f, 'Last trade'), `${hhmm(full.end[quiet])} UTC`);
   assert.equal(val(f, 'First to last'), duration((full.end[quiet] - full.born[quiet]) / 10));
   // Transactions: "+" from the model's capped (SPEC 6f), else from the pool reads, else from 1,000 up.
   const small = full.tx.findIndex((t, i) => t > 0 && t < 1000 && full.end[i] >= 0);
@@ -307,7 +346,7 @@ test('token facts name what is measured; floors and the time past midnight show 
   assert.equal(val(tokenFacts(g, busy), 'Moved to PumpSwap'), 'after midnight');
   g.grad[busy] = 6905;
   assert.equal(val(tokenFacts(g, busy), 'Moved to PumpSwap'), '11:30 UTC');
-  assert.equal(val(tokenFacts(reading, unread), 'Last transaction'), 'not read yet');
+  assert.equal(val(tokenFacts(reading, unread), 'Last trade'), 'not read yet');
   assert.equal(val(tokenFacts(reading, unread), 'Transactions'), undefined);
   assert.equal(val(tokenFacts(full, busy), 'Born'), `${hhmm(full.born[busy])} UTC`);
   // Every token's facts fit their cells (the layout check covers cut values and overlaps).

@@ -1,7 +1,7 @@
 // Share helpers (public/share.js): page routes, the X post texts, the poster JPEG, the video format and labels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoute, dayPost, dayPostText, pickMime, pickJpegQuality, POSTER_JPEG, videoLabels, videoState, VIDEO } from '../public/share.js';
+import { parseRoute, dayPost, dayPostText, pickMime, pickJpegQuality, POSTER_JPEG, videoLabels, videoState, VIDEO, inProgress, todayRoute, recStatus } from '../public/share.js';
 import { DAY } from '../public/gl.js';
 
 const VERDICT = /\b(safe|buy|sell|avoid|scam|rug|profit|moon|dead|still trading)\b/i;
@@ -16,15 +16,19 @@ test('parseRoute reads the page paths', () => {
 });
 
 test('the day post carries the finding, built from stats', () => {
-  const model = { day: '2026-12-06', complete: true, n: 40798, stats: { born: 40798, medianMin: 17.9 } };
+  const model = { day: '2026-12-06', complete: true, n: 12345, stats: { born: 12345, medianMin: 17.9 } };
   const u = new URL(dayPost('https://example.org', model));
   assert.equal(u.origin + u.pathname, 'https://x.com/intent/post');
   assert.equal(u.searchParams.get('url'), 'https://example.org/d/2026-12-06');
-  assert.equal(u.searchParams.get('text'), '40,798 tokens were born on Solana on 6 December 2026. Half went quiet within 18 minutes.');
+  assert.equal(u.searchParams.get('text'), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 18 minutes.');
+  // Under two minutes the median is in seconds, as under the circle.
+  assert.equal(dayPostText({ ...model, stats: { born: 12345, medianMin: 0.8 } }), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 48 seconds.');
   // No median: the count alone.
   assert.equal(dayPostText({ day: '2026-12-06', n: 12, stats: { born: 12 } }), '12 tokens were born on Solana on 6 December 2026.');
-  // A day still being read keeps its count but not a median that may move.
-  assert.equal(dayPostText({ day: '2026-12-06', complete: false, n: 9, stats: { born: 9, medianMin: 4 } }), '9 tokens were born on Solana on 6 December 2026.');
+  // A day over but still being read keeps its count but not a median that may move.
+  assert.equal(dayPostText({ day: '2026-12-06', complete: false, asOf: '2026-12-07T00:40:00Z', n: 9, stats: { born: 9, medianMin: 4 } }), '9 tokens were born on Solana on 6 December 2026.');
+  // A day in progress says so, wherever it was opened (/d/<day> as well as /today).
+  assert.equal(dayPostText({ day: '2026-12-06', complete: false, asOf: '2026-12-06T15:00:00Z', n: 9, stats: { born: 9, medianMin: 4 } }), 'So far, 9 tokens were born on Solana on 6 December 2026.');
   // Today: so far, and the link is /today.
   const t = new URL(dayPost('https://example.org', { day: '2026-12-07', n: 812, stats: {} }, true));
   assert.equal(t.searchParams.get('url'), 'https://example.org/today');
@@ -72,9 +76,10 @@ test('the video counts births and tokens yet to go quiet, and lands on the hour 
   assert.equal(st.share, '8%');
   assert.equal(st.finding, 'Half went quiet within 16 minutes.');
   assert.equal(st.beatLine, '', 'no per-token flags: no beat');
-  assert.equal(videoState({ ...model, past: [1] }).beatLine, '8 had a transaction in the hour after midnight.');
+  assert.equal(videoState({ ...model, past: [1] }).beatLine, 'Still lit: the tokens that traded in the hour after midnight.');
   assert.deepEqual(videoLabels(st), { born: 'TOKENS BORN SO FAR', live: 'YET TO GO QUIET' });
-  assert.deepEqual(videoLabels({ ...st, final: true }), { born: 'TOKENS BORN', live: 'HAD A TRANSACTION IN THE HOUR AFTER MIDNIGHT' });
+  assert.deepEqual(videoLabels({ ...st, final: true }), { born: 'TOKENS BORN', live: 'TRADED IN THE HOUR AFTER MIDNIGHT' });
+  assert.deepEqual(videoLabels({ ...videoState({ ...model, stats: { ...model.stats, pastWindowMin: undefined } }), final: true }).live, 'TRADED AFTER MIDNIGHT');
   for (const s of Object.values(videoLabels({ ...st, final: true }))) assert.doesNotMatch(s, /TRADING NOW|STILL TRADING/);
 });
 
@@ -89,4 +94,43 @@ test('today\'s video stops at the latest read, with no after-midnight count or f
   assert.equal(st.share, '');
   assert.deepEqual(videoLabels({ ...st, final: true }), { born: 'TOKENS BORN SO FAR', live: '' });
   assert.equal(videoState(model, { today: true, target: 5000 }).target, DAY);
+});
+
+test('the video and the post of a day whose trade ends are not read yet: no median, "had a transaction"', () => {
+  // 6 Dec 2026 as finished: 2.7 minutes, with its tenth (it was "3 minutes" before).
+  const done = { day: '2026-12-06', complete: true, n: 40764, stats: { born: 40764, read: 40764, pastMidnight: 1559, pastWindowMin: 60, medianMin: 2.7, ends: { pools: 43810, readPools: 43831 } } };
+  assert.equal(dayPostText(done), '40,764 tokens were born on Solana on 6 December 2026. Half went quiet within 2.7 minutes.');
+  const fin = videoState(done);
+  assert.equal(fin.finding, 'Half went quiet within 2.7 minutes.');
+  assert.equal(fin.share, '3.8%');
+  assert.deepEqual(videoLabels({ ...fin, final: true }), { born: 'TOKENS BORN', live: 'TRADED IN THE HOUR AFTER MIDNIGHT' });
+  // The same day at 00:40 the next day: lines end at the newest transaction, and the median would move.
+  const reading = { ...done, complete: false, asOf: '2026-12-07T00:40:00Z', stats: { ...done.stats, medianMin: 12.7, ends: { pools: 0, readPools: 43831 } } };
+  const st = videoState(reading);
+  assert.equal(st.finding, '', 'the page shows no median under the circle before the day is finished');
+  assert.deepEqual(videoLabels({ ...st, final: true }), { born: 'TOKENS BORN', live: 'HAD A TRANSACTION IN THE HOUR AFTER MIDNIGHT' });
+  assert.equal(dayPostText(reading), '40,764 tokens were born on Solana on 6 December 2026.');
+  for (const s of [...Object.values(videoLabels({ ...st, final: true })), st.finding, st.beatLine]) assert.doesNotMatch(s, /LAST TRANSACTION|last transaction/);
+});
+
+test('a day in progress, and the page it was opened from', () => {
+  const day = { day: '2026-12-07', complete: false, asOf: '2026-12-07T14:30:00Z' };
+  assert.equal(inProgress(day), true);
+  // Its 24 hours have passed: no longer in progress, even while reads go on.
+  assert.equal(inProgress({ ...day, asOf: '2026-12-08T00:20:00Z' }), false);
+  assert.equal(inProgress({ ...day, complete: true }), false);
+  assert.equal(inProgress(null), false);
+  // /today only when the page is /today: a day in progress opened at /d/<day> or /t/<mint> keeps its own address.
+  assert.equal(todayRoute({ today: true, route: { kind: 'today' } }), true);
+  assert.equal(todayRoute({ today: true, route: { kind: 'day', day: '2026-12-07' } }), false);
+  assert.equal(todayRoute({ today: true, route: { kind: 'token', mint: 'x' } }), false);
+  assert.equal(todayRoute({ today: false, route: { kind: 'today' } }), false);
+  assert.equal(todayRoute(null), false);
+});
+
+test('the recording says what it is doing: the develop in percent, then the ending', () => {
+  assert.equal(recStatus(0, 'open'), 'Recording the time-lapse: 0%');
+  assert.equal(recStatus(0.426, 'develop'), 'Recording the time-lapse: 43%');
+  assert.equal(recStatus(1.2, 'develop'), 'Recording the time-lapse: 100%');
+  for (const phase of ['land', 'beat', 'hold']) assert.equal(recStatus(1, phase), 'Recording the ending');
 });

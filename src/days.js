@@ -206,7 +206,9 @@ class Base {
       // capped: the count is a floor (SPEC change 6f); null for a model from before the capped array.
       const flags = e.model.obj.capped;
       const capped = Array.isArray(flags) ? flags[h.i] === 1 || flags[h.i] === true : null;
-      out.push({ day: h.day, index: h.i, mint: e.names.obj.mint[h.i], sym: e.names.obj.sym[h.i], name: e.names.obj.name[h.i], tx: e.model.obj.tx[h.i], capped, group: e.model.obj.groups[e.model.obj.group[h.i]] });
+      // born: tenths of a minute from the day's 00:00 UTC, as in the day model (search rows say "born 14:04").
+      const born = e.model.obj.born?.[h.i];
+      out.push({ day: h.day, index: h.i, mint: e.names.obj.mint[h.i], sym: e.names.obj.sym[h.i], name: e.names.obj.name[h.i], tx: e.model.obj.tx[h.i], capped, group: e.model.obj.groups[e.model.obj.group[h.i]], born: Number.isFinite(born) ? born : null });
       if (out.length >= limit) break;
     }
     return out;

@@ -2,13 +2,13 @@
   "_source": "sha256 of the decoded RGB pixels of the renders in test/render.test.js",
   "sample": {
     "fixture": "6d0305e718f246409099a76c08795e4ed489b1a61259f54b92338c2943fdd56b",
-    "poster": "00c79e13de01c423c2aca525cbb3c690a0645f63f1cca6f6826e0477c3b10347",
+    "poster": "1e130cb887f9ea7e1f2b4e91327db1559292b7c80ec2fbb44893dbb657a5ea86",
     "og": "8034cd41b8678b6363b492723ff1018bc2f55e2654b454b75c97300bf5a044df",
-    "token": "e8c5ba8f4bcff247f96b019b87b01a06843515f092789399bfda9ba50903cb47"
+    "token": "90358d37d9ae920c9b3ad1886eac0eb3e424f1a9ecf2cfe52829d092eac1ba10"
   },
   "synthetic": {
-    "poster": "5b5718a8e184bd1794f13b3c19d6ce679de4a2322a92f5963dc6d2870e82bdb2",
+    "poster": "11a097b795bb9707f4912873537d3dc236e7f3e0f8d051aa0b4155519b8bcb9a",
     "og": "2884a81eaa7c4ea1b55922e216f9362780cc916d134024582415b487f2ef4b44",
-    "token": "64ba6dea8a12b68c83346c3877b19a721e956e9c19f47b0b4dfc496089fa3992"
+    "token": "b067369104ca7eea51ef368572e3723f479ae28c34fba09ca205ea48bbc8661e"
   }
 }

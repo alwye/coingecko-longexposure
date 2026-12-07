@@ -19,13 +19,13 @@
     </div>
     <nav class="days" aria-label="Pages">
       <a href="/">The latest day</a>
-      <a href="/today">Today</a>
+      <a id="todayLink" href="/today">Today</a>
     </nav>
   </header>
 
   <main class="about">
     <h1>Every token born on Solana in one day, as one long exposure.</h1>
-    <p class="lede">Each token is a line of light around a 24-hour circle, from its first pool to its last transaction of the day. Tens of thousands a day. Most are short dashes; the lines that run to the top are tokens that had a transaction in the hour after midnight.</p>
+    <p class="lede">Each token is a line of light around a 24-hour circle, from its first pool to its last trade of the day. Tens of thousands a day. Most are short dashes; the lines that run to the top are tokens that traded in the hour after midnight.</p>
 
     <section>
       <h2 class="label">Births</h2>
@@ -35,14 +35,21 @@
 
     <section>
       <h2 class="label">Transactions, read on Solana</h2>
-      <p>For every pool of every token, the server asks a Solana RPC node for the pool's signatures (<code>getSignaturesForAddress</code>), newest first, a thousand a page. A read pages back until it meets the pool's previous read or the pool's creation. The successful signatures give a token its last transaction, its count of transactions and its activity in five-minute steps, which sets how bright each stretch of its line is. Every read of a pool is kept, and their counts per minute are merged.</p>
-      <p>Reads happen 20 minutes, 2 hours and 8 hours after a token's birth. A token is settled once its newest transaction is more than two hours older than the read. At 01:00 UTC the next day every token of the day, settled or not, gets one more read. The day is finished when those reads are done.</p>
+      <p>For every pool of every token, the server asks a Solana RPC node for the pool's signatures (<code>getSignaturesForAddress</code>), newest first, a thousand a page. A read pages back until it meets the pool's previous read or the pool's creation. The successful signatures give a token its count of transactions and its activity in five-minute steps, which sets how bright each stretch of its line is. Every read of a pool is kept, and their counts per minute are merged.</p>
+      <p>Reads happen 20 minutes, 2 hours and 8 hours after a token's birth. A token is settled once its newest transaction is more than two hours older than the read. At 01:00 UTC the next day every token of the day, settled or not, gets one more read, and each of its pools is checked for its last trade. Until then a line ends at the token's newest transaction. The day is finished when those reads are done.</p>
+    </section>
+
+    <section>
+      <h2 class="label">What a trade is</h2>
+      <p>A trade buys, sells or swaps the token. Fee sweeps, fee claims, liquidity moves, moves to a new pool and the burn described below are not trades.</p>
+      <p>A pump.fun curve's own token account changes only when the token is made, when someone trades on the curve and when the token moves to PumpSwap, so its signatures are taken as the curve's trades. For any other pool, the newest transactions are read in full (<code>getTransaction</code>), newest first, and the names of their instructions are checked until one is a trade.</p>
+      <p>For 40 tokens born on 6 December 2026, every successful transaction after their last trade and before midnight was checked on chain, 47 in all: 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. All 35 sweeps were sent by one account, <code class="addr">FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT</code>, at about 8, 23, 38 or 53 minutes past the hour.</p>
     </section>
 
     <section>
       <h2 class="label">The day, and the hour after midnight</h2>
-      <p>The day is the photograph. Lines, counts and brightness use only successful transactions from 00:00 to 24:00 UTC.</p>
-      <p>A token had a transaction in the hour after midnight when it had a successful transaction from 00:00 to 01:00 UTC the next day. Its line runs to the top of the circle. Every token gets the same one-hour window, wherever it was in the read queue, so one day can be compared with another.</p>
+      <p>The day is the photograph. A token's line runs from its birth to its last trade before midnight UTC. Its counts and brightness are the successful transactions on its pools from its birth to the end of its line.</p>
+      <p>A token traded in the hour after midnight when one of its pools had a trade from 00:00 to 01:00 UTC the next day. Its line runs to the top of the circle. Every token gets the same one-hour window, wherever it was in the read queue, so one day can be compared with another.</p>
     </section>
 
     <section>
@@ -53,9 +60,9 @@
 
     <section>
       <h2 class="label">What "went quiet" means</h2>
-      <p>A token went quiet when no transaction followed: its line ends at its last transaction. "Half went quiet within N minutes" is the median time from a token's first pool to its last transaction, over the tokens read.</p>
-      <p>While the hand moves, "yet to go quiet" counts the tokens born so far that still have a transaction ahead. When it lands at midnight, that count is the tokens that had a transaction in the hour after midnight.</p>
-      <p>The chart below the photograph gives, for each age, the share of tokens with a transaction at or after that age, among the tokens observed that long: up to midnight on a finished day, up to the latest read on a day in progress. A settled token counts at every age.</p>
+      <p>A token went quiet when no trade followed: its line ends at its last trade. "Half went quiet within N minutes" is the median time from a token's first pool to its last trade, over the tokens read.</p>
+      <p>While the hand moves, "yet to go quiet" counts the tokens born so far that still have a trade ahead. When it lands at midnight, that count is the tokens that traded in the hour after midnight.</p>
+      <p>The chart below the photograph gives, for each age, the share of tokens with a trade at or after that age, among the tokens observed that long, up to midnight. On a day in progress it stops at one hour; longer ages appear when the day is finished. A settled token counts at every age.</p>
     </section>
 
     <section>
@@ -92,8 +99,9 @@
       <h2 class="label">Known limits</h2>
       <ul class="plain">
         <li>Only pump.fun's move to PumpSwap is called a graduation. Other launchpads' moves are not checked on chain, so they are not claimed. "Moved to PumpSwap" counts the moves before midnight; a later move shows as "after midnight".</li>
-        <li>6 December 2026 was read before this server ran, once per pool after the day was over, with 100 signatures a pool, not 1,000, for pools that had under $2,000 of volume when <code>new_pools</code> listed them. Pools whose read stopped after midnight were read again. So were the 347 busiest pools whose read stopped early, back to their creation; 17 of them, all of very busy tokens, still stopped at 300,000 signatures. More of that day's counts are floors.</li>
+        <li>6 December 2026 was read before this server ran, once per pool after the day was over, with 100 signatures a pool, not 1,000, for pools that had under $2,000 of volume when <code>new_pools</code> listed them. Pools whose read stopped after midnight were read again. So were 347 of the busiest pools whose read stopped early, back to their creation; 17 of them, all of very busy tokens, still stopped at 300,000 signatures. More of that day's counts are floors.</li>
         <li>A pool that <code>new_pools</code> did not list, or a read that failed four times, is missing from the day.</li>
+        <li>For pools other than pump.fun curves, at most eight of the newest transactions are checked for a trade. When none of them is a trade, or a pool's trades could not be read, that pool's newest transaction stands in for its last trade. A transaction that names no instruction counts as a trade: on Raydium's older AMM pools, which name none, every transaction does.</li>
         <li>First-day volume is Coingecko's 24-hour volume for each pool, read once the pool is a day old.</li>
         <li>Times are UTC. A day is finished after its read at 01:00 UTC the next day.</li>
       </ul>

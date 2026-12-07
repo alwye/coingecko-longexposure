@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { buildTokens, SOL } from '../src/tokens.js';
-import { buildDay, tokenPayload, tokenFacts, fnv1a32, skyOf, orderOf, SURVIVAL_T, BIN_S, MIDNIGHT, ATTRIBUTION, ATTRIBUTION_URL } from '../src/day.js';
+import { buildDay, tokenPayload, tokenFacts, fnv1a32, skyOf, orderOf, SURVIVAL_T, OPEN_AGE_MAX, BIN_S, MIDNIGHT, ATTRIBUTION, ATTRIBUTION_URL } from '../src/day.js';
 import { mergeReads, summarise } from '../src/reads.js';
 
 // Real rows and reads of 6 Dec 2026 (see _source in the fixture). The expected numbers below were
@@ -156,20 +156,69 @@ test('survival on a complete day: age a is observed when birth + a is at or befo
   assert.deepEqual(s.direct.share, [1, 1, 1, 1, 0, null, null, null]);
 });
 
-test('survival on a day in progress: observed up to the token read; a settled token at every age of the day', () => {
+test('survival on a day in progress: observed up to the token read; a settled token at every age up to 1 h', () => {
   const hour = built.tokens.find((x) => x.mint === P.hour); // born 01:24:44, newest 05:53:12
   const quick = built.tokens.find((x) => x.mint === P.quick); // born 03:30:16, newest 03:30:21
   const r = (mint, at) => fx.reads.filter((x) => x.mint === mint).map((x) => ({ ...x, at }));
-  // Read at 07:00: hour is observed to 5.5 h, quick too, unless settled.
-  const at7 = D0 + 7 * 3600;
-  const reads7 = new Map([...r(P.hour, at7), ...r(P.quick, at7)].map((x) => [x.pool, x]));
-  const open = buildDay({ day: '2026-12-06', tokens: [hour, quick], reads: reads7, nowS: at7 }).model.stats.survival.all;
-  assert.deepEqual(open.observed, [2, 2, 2, 2, 2, 2, 1, 0]);
-  const settled = new Map([[P.quick, { at: at7, settled: true }], [P.hour, { at: at7, settled: false }]]);
-  const s = buildDay({ day: '2026-12-06', tokens: [hour, quick], reads: reads7, nowS: at7, tokenReads: settled }).model.stats.survival.all;
-  // quick, settled: every age up to midnight; hour, not settled: up to its read at 07:00 (4 h).
-  assert.deepEqual(s.observed, [2, 2, 2, 2, 2, 2, 2, 1]);
-  assert.deepEqual(s.trading, [1, 1, 1, 1, 1, 1, 1, 0]);
+  // Read 20 minutes after quick's birth: hour is observed at every age up to 1 h, quick up to 15 min,
+  // unless settled.
+  const at20 = quick.born + 1200;
+  const reads20 = new Map([...r(P.hour, at20), ...r(P.quick, at20)].map((x) => [x.pool, x]));
+  const open = buildDay({ day: '2026-12-06', tokens: [hour, quick], reads: reads20, nowS: at20 }).model.stats.survival.all;
+  assert.deepEqual(open.observed, [2, 2, 2, 1, 1, 0, 0, 0]);
+  const settled = new Map([[P.quick, { at: at20, settled: true }], [P.hour, { at: at20, settled: false }]]);
+  const s = buildDay({ day: '2026-12-06', tokens: [hour, quick], reads: reads20, nowS: at20, tokenReads: settled }).model.stats.survival.all;
+  // quick, settled: every age up to 1 h, the last age a day in progress shows.
+  assert.deepEqual(s.observed, [2, 2, 2, 2, 2, 0, 0, 0]);
+  assert.deepEqual(s.trading, [1, 1, 1, 1, 1, 0, 0, 0]);
+  assert.deepEqual(s.share, [0.5, 0.5, 0.5, 0.5, 0.5, null, null, null]);
+});
+
+test('a day in progress stops the survival chart at 1 h (review F10)', () => {
+  assert.equal(OPEN_AGE_MAX, 60);
+  const nowS = D0 + 12 * 3600;
+  const rows = [0.2, 1, 2.5, 4].map((h, i) => ({ pool: `Q${i}`, mint: `N${i}`, dex: 'pump-fun', t: D0 + h * 3600, quote: SOL, sym: `N${i}`, name: `N${i}`, img: null, cgId: null }));
+  const { tokens } = buildTokens(rows, { day: '2026-12-06' });
+  // Every token trades all day: a trade every 10 minutes from its birth to a minute before the read.
+  const reads = new Map(rows.map((r) => {
+    const sigs = [];
+    for (let s = nowS - 60; s >= r.t; s -= 600) sigs.push({ signature: `${r.pool}-${s}`, blockTime: s, err: null });
+    return [r.pool, summarise(r, sigs, { at: nowS, dayEnd: D1, born: r.t })];
+  }));
+  const tokenReads = new Map(rows.map((r, i) => [r.mint, { at: nowS, settled: i === 0 }]));
+  const s = buildDay({ day: '2026-12-06', tokens, reads, nowS, tokenReads }).model.stats.survival;
+  assert.deepEqual(s.all.observed, [4, 4, 4, 4, 4, 0, 0, 0]);
+  assert.deepEqual(s.all.share, [1, 1, 1, 1, 1, null, null, null]);
+  assert.deepEqual(s.pump.share, [1, 1, 1, 1, 1, null, null, null]);
+  // The same reads on a complete day: every age up to midnight.
+  const done = buildDay({ day: '2026-12-06', tokens, reads, nowS: D1 + 7200, complete: true }).model.stats.survival.all;
+  assert.deepEqual(done.observed, [4, 4, 4, 4, 4, 4, 4, 4]);
+});
+
+test('survival after midnight: a day not complete yet shows every age; the 1 h cut is for a day in progress', () => {
+  const rows = [0.2, 1, 2.5, 4].map((h, i) => ({ pool: `Q${i}`, mint: `N${i}`, dex: 'pump-fun', t: D0 + h * 3600, quote: SOL, sym: `N${i}`, name: `N${i}`, img: null, cgId: null }));
+  const { tokens } = buildTokens(rows, { day: '2026-12-06' });
+  // Every token trades every 10 minutes from its birth to 21:00, or to its read when that is earlier.
+  const readsAt = (at) => new Map(rows.map((r) => {
+    const sigs = [];
+    for (let s = Math.min(at, D0 + 21 * 3600); s >= r.t; s -= 600) sigs.push({ signature: `${r.pool}-${s}`, blockTime: s, err: null });
+    return [r.pool, summarise(r, sigs, { at, dayEnd: D1, born: r.t })];
+  }));
+  const statesAt = (at, settled) => new Map(rows.map((r) => [r.mint, { at, settled }]));
+  const all = (o) => buildDay({ day: '2026-12-06', tokens, ...o }).model.stats.survival.all;
+  // 02:00 the day after: every token read after the hour after midnight and settled, the day not
+  // complete while its trade ends are read. Every age is shown, as on the complete day.
+  const late = all({ reads: readsAt(D1 + 3700), nowS: D1 + 7200, tokenReads: statesAt(D1 + 3700, true) });
+  assert.deepEqual(late.observed, [4, 4, 4, 4, 4, 4, 4, 4]);
+  assert.deepEqual(late.share, [1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(late, all({ reads: readsAt(D1 + 3700), nowS: D1 + 7200, complete: true }));
+  // Before midnight the cut stays, settled or not; a build with no time given counts as in progress.
+  assert.deepEqual(all({ reads: readsAt(D1 - 600), nowS: D1 - 600, tokenReads: statesAt(D1 - 600, true) }).observed, [4, 4, 4, 4, 4, 0, 0, 0]);
+  assert.deepEqual(all({ reads: readsAt(D1 + 3700), tokenReads: statesAt(D1 + 3700, true) }).observed, [4, 4, 4, 4, 4, 0, 0, 0]);
+  // After midnight the read rule stays: read at 10:00 and not settled, an age past the read is not
+  // observed (8 h after the births at 02:30 and 04:00).
+  const early = all({ reads: readsAt(D0 + 10 * 3600), nowS: D1 + 7200, tokenReads: statesAt(D0 + 10 * 3600, false) });
+  assert.deepEqual(early.observed, [4, 4, 4, 4, 4, 4, 4, 2]);
 });
 
 test('a token is observed up to its earliest pool read; a pool not read yet counts from its creation', () => {
@@ -295,4 +344,152 @@ test('the hour after midnight is fixed: a transaction at 00:59:59 counts, one at
   assert.equal(after.past[0], 0);
   assert.equal(after.end[0], Math.floor((t + 30 - D0) / 6));
   assert.equal(after.stats.quiet10, 1);
+});
+
+// Trade ends (ends.js, review of 7 Dec): one pump.fun token born at 10:00 that traded at 10:00:30 and
+// 10:10:00, then had a fee sweep at 10:25:00 (its newest transaction of the day).
+const T = D0 + 10 * 3600;
+const tenthsOf = (s) => Math.floor((s - D0) / 6);
+const oneRow = { pool: 'Q', mint: 'N', dex: 'pump-fun', t: T, quote: SOL, sym: 'N', name: 'N', img: null, cgId: null };
+const one = buildTokens([oneRow], { day: '2026-12-06' }).tokens;
+const ok = (s) => ({ signature: `s${s}`, blockTime: s, err: null });
+const readOf = (times) => summarise({ pool: 'Q', mint: 'N', dex: 'pump-fun', t: T }, times.map(ok), { at: D1 + 3700, dayEnd: D1, born: T });
+const endsLine = (over = {}) => ({ pool: 'Q', mint: 'N', dex: 'pump-fun', at: D1 + 7200, anchorSlot: 1, via: 'vault', prog: 't22', n: 2, nDay: 2, full: true, last: T + 600, lastKnown: true, past: false, pastKnown: true, ...over });
+const dayWith = (reads, ends, tokens = one) => buildDay({ day: '2026-12-06', tokens, reads, ends, nowS: D1 + 7200, complete: true });
+
+test('trade ends: a fee sweep after the last trade no longer extends the end, the light or the count', () => {
+  const reads = new Map([['Q', readOf([T + 1500, T + 600, T + 30])]]);
+  const before = dayWith(reads, new Map());
+  assert.equal(before.model.end[0], tenthsOf(T + 1500));
+  assert.equal(before.model.tx[0], 3);
+  assert.deepEqual(before.model.act[0], [0, 1, 2, 1, 5, 1]);
+  assert.equal(before.model.stats.quiet10, 0);
+  const after = dayWith(reads, new Map([['Q', endsLine()]]));
+  assert.equal(after.model.end[0], tenthsOf(T + 600));
+  assert.equal(after.model.past[0], 0);
+  // The minute of the last trade counts; the sweep's does not.
+  assert.equal(after.model.tx[0], 2);
+  assert.deepEqual(after.model.act[0], [0, 1, 2, 1]);
+  assert.equal(after.details.last[0], T + 600);
+  assert.equal(after.details.pools[0][0][3], T + 600);
+  const s = after.model.stats;
+  assert.equal(s.quiet10, 1);
+  assert.equal(s.medianMin, 10);
+  assert.deepEqual(s.busiest.map((b) => [b.tx, b.end]), [[2, tenthsOf(T + 600)]]);
+  // Still trading at 5 minutes, not at 15 (before: at 15 too).
+  assert.deepEqual(s.survival.all.trading.slice(0, 3), [1, 1, 0]);
+  assert.deepEqual(before.model.stats.survival.all.trading.slice(0, 3), [1, 1, 1]);
+  assert.deepEqual(s.ends, { pools: 1, readPools: 1 });
+  assert.deepEqual(before.model.stats.ends, { pools: 0, readPools: 1 });
+});
+
+test('trade ends: the hour after midnight comes from the line where it settles it', () => {
+  // A sweep at 00:10 after midnight: the read counts it, the line does not.
+  const swept = new Map([['Q', readOf([D1 + 600, T + 1500, T + 600, T + 30])]]);
+  const a = dayWith(swept, new Map());
+  assert.deepEqual([a.model.past[0], a.model.end[0], a.model.tx[0], a.model.stats.pastMidnight], [1, MIDNIGHT, 3, 1]);
+  const b = dayWith(swept, new Map([['Q', endsLine()]]));
+  assert.deepEqual([b.model.past[0], b.model.end[0], b.model.tx[0], b.model.stats.pastMidnight], [0, tenthsOf(T + 600), 2, 0]);
+  // A trade in the window the read did not count: to midnight, every transaction of the day.
+  const quiet = new Map([['Q', readOf([T + 1500, T + 600, T + 30])]]);
+  const c = dayWith(quiet, new Map([['Q', endsLine({ past: true })]]));
+  assert.deepEqual([c.model.past[0], c.model.end[0], c.model.tx[0], c.model.stats.pastMidnight], [1, MIDNIGHT, 3, 1]);
+  // pastKnown false: the read's window stands.
+  const d = dayWith(swept, new Map([['Q', endsLine({ pastKnown: false })]]));
+  assert.deepEqual([d.model.past[0], d.model.end[0], d.model.tx[0]], [1, MIDNIGHT, 3]);
+});
+
+test('trade ends: what the line does not settle falls back to the read; an unusable line is no line', () => {
+  const reads = new Map([['Q', readOf([T + 1500, T + 600, T + 30])]]);
+  const before = dayWith(reads, new Map());
+  // lastKnown false: the read's newest transaction of the day.
+  const a = dayWith(reads, new Map([['Q', endsLine({ last: null, lastKnown: false })]]));
+  assert.deepEqual([a.model.end[0], a.model.tx[0], a.details.last[0]], [tenthsOf(T + 1500), 3, T + 1500]);
+  assert.deepEqual(a.model.act, before.model.act);
+  assert.deepEqual(a.model.stats.ends, { pools: 1, readPools: 1 });
+  // No trade that day on the pool: the token ends at its birth, with its first minute.
+  const b = dayWith(reads, new Map([['Q', endsLine({ last: null })]]));
+  assert.deepEqual([b.model.end[0], b.model.tx[0], b.details.last[0], b.model.stats.quiet10], [tenthsOf(T), 1, null, 1]);
+  // An error, an empty vault and a line for another mint say nothing.
+  for (const line of [{ pool: 'Q', mint: 'N', dex: 'pump-fun', error: 'gave up' }, endsLine({ empty: true }), endsLine({ mint: 'OTHER' })]) {
+    const c = dayWith(reads, new Map([['Q', line]]));
+    assert.deepEqual(c.model, before.model);
+    assert.deepEqual(c.details, before.details);
+  }
+});
+
+test('trade ends: the token ends at its latest last trade over its pools; a pool without a line keeps every transaction', () => {
+  // The curve's line says 10:10; its PumpSwap pool (created 10:20, no line) last traded at 10:50.
+  const rows = [oneRow, { ...oneRow, pool: 'R', dex: 'pumpswap', t: T + 1200 }];
+  const { tokens } = buildTokens(rows, { day: '2026-12-06', canonical: new Map([['R', true]]) });
+  assert.equal(tokens.length, 1);
+  assert.equal(tokens[0].pools.length, 2);
+  const swap = summarise({ pool: 'R', mint: 'N', dex: 'pumpswap', t: T + 1200 }, [T + 3000, T + 1260].map(ok), { at: D1 + 3700, dayEnd: D1, born: T });
+  const reads = new Map([['Q', readOf([T + 3300, T + 1500, T + 600, T + 30])], ['R', swap]]);
+  const m = dayWith(reads, new Map([['Q', endsLine()]]), tokens).model;
+  assert.equal(m.end[0], tenthsOf(T + 3000));
+  // The curve's sweep at 10:25 is before the token's end and counts; its sweep at 10:55 does not.
+  assert.equal(m.tx[0], 3 + 2);
+  assert.deepEqual(m.stats.ends, { pools: 1, readPools: 2 });
+});
+
+test('trade ends: a day without lines is the day as it was', () => {
+  const unrelated = new Map([['elsewhere', endsLine({ pool: 'elsewhere', mint: 'X' })]]);
+  const again = buildDay({ day: '2026-12-06', tokens: built.tokens, reads, ends: unrelated, nowS: NOW, complete: true, mode: 'live', leftOut: built.skipped });
+  assert.deepEqual(again.model, model);
+  assert.deepEqual(again.details, details);
+  // Every read pool counted; none with a line.
+  assert.deepEqual(model.stats.ends, { pools: 0, readPools: details.pools.flat().filter((p) => p[4] !== -1).length });
+  assert.ok(model.stats.ends.readPools > 0);
+});
+
+test('afterTrade: what counting every transaction would show next to the line to the last trade', () => {
+  const lines = new Map([['Q', endsLine()]]);
+  const others = { launchpad: { tokens: 0, medianMinTx: null, pastTx: 0 }, direct: { tokens: 0, medianMinTx: null, pastTx: 0 } };
+  // The sweep at 10:25 came after the last trade (10:10): by last transaction the token lived 25 min.
+  const quiet = new Map([['Q', readOf([T + 1500, T + 600, T + 30])]]);
+  const a = dayWith(quiet, lines).model.stats;
+  assert.equal(a.medianMin, 10);
+  assert.deepEqual(a.afterTrade, { tokens: 1, medianMinTx: 25, pastTx: 0, byGroup: { pump: { tokens: 1, medianMinTx: 25, pastTx: 0 }, ...others } });
+  // No usable line on the day: nothing to compare.
+  assert.equal(dayWith(quiet, new Map()).model.stats.afterTrade, undefined);
+  assert.equal(dayWith(quiet, new Map([['Q', endsLine({ empty: true })]])).model.stats.afterTrade, undefined);
+  // A sweep at 00:10 after midnight is a transaction in the hour after it, not a trade: by last
+  // transaction the token runs to midnight (14 h).
+  const swept = new Map([['Q', readOf([D1 + 600, T + 1500, T + 600, T + 30])]]);
+  const b = dayWith(swept, lines).model.stats;
+  assert.equal(b.pastMidnight, 0);
+  assert.deepEqual([b.afterTrade.tokens, b.afterTrade.medianMinTx, b.afterTrade.pastTx], [1, 840, 1]);
+  // A trade in the hour after midnight the read did not count: the line runs to midnight; nothing came
+  // after its last trade.
+  const c = dayWith(quiet, new Map([['Q', endsLine({ past: true })]])).model.stats;
+  assert.deepEqual([c.pastMidnight, c.medianMin], [1, 840]);
+  assert.deepEqual([c.afterTrade.tokens, c.afterTrade.medianMinTx, c.afterTrade.pastTx], [0, 25, 0]);
+  // What the line does not settle comes from the read: no difference.
+  const d = dayWith(quiet, new Map([['Q', endsLine({ last: null, lastKnown: false })]])).model.stats;
+  assert.deepEqual([d.medianMin, d.afterTrade.tokens, d.afterTrade.medianMinTx], [25, 0, 25]);
+  // No trade on the pool that day: the line ends at the birth, and every later transaction is after it.
+  const e = dayWith(quiet, new Map([['Q', endsLine({ last: null })]])).model.stats;
+  assert.deepEqual([e.medianMin, e.afterTrade.tokens, e.afterTrade.medianMinTx], [0, 1, 25]);
+});
+
+test('afterTrade: over all the pools of a token; a pool without a line adds no difference', () => {
+  // The curve's line says 10:10; its sweeps came at 10:25 and 10:55. Its PumpSwap pool (no line) last
+  // traded at 10:50.
+  const rows = [oneRow, { ...oneRow, pool: 'R', dex: 'pumpswap', t: T + 1200 }];
+  const { tokens } = buildTokens(rows, { day: '2026-12-06', canonical: new Map([['R', true]]) });
+  const swap = summarise({ pool: 'R', mint: 'N', dex: 'pumpswap', t: T + 1200 }, [T + 3000, T + 1260].map(ok), { at: D1 + 3700, dayEnd: D1, born: T });
+  const both = new Map([['Q', readOf([T + 3300, T + 1500, T + 600, T + 30])], ['R', swap]]);
+  const lines = new Map([['Q', endsLine()]]);
+  const f = tokenFacts(tokens[0], both, D1, lines);
+  assert.deepEqual([f.last, f.lastTx, f.past, f.pastTx], [T + 3000, T + 3300, false, false]);
+  const s = dayWith(both, lines, tokens).model.stats;
+  assert.deepEqual([s.medianMin, s.afterTrade.tokens, s.afterTrade.medianMinTx, s.afterTrade.pastTx], [50, 1, 55, 0]);
+  // Without lines both ends are the same for every token of the fixture day.
+  for (const t of built.tokens) {
+    const g = tokenFacts(t, reads, D1);
+    assert.deepEqual([g.lastTx, g.pastTx], [g.last, g.past], t.mint);
+  }
+  assert.equal(tokenFacts(built.tokens.find((x) => x.mint === P.unread), reads, D1).lastTx, null);
+  assert.equal(model.stats.afterTrade, undefined);
 });

@@ -11,14 +11,24 @@
 //   the hour after midnight has closed (D+1 01:00 UTC); day-end reads first, then 20-minute reads, then
 //   the rest, newest births first. A read pages back to the previous one; window transactions 23.5 to
 //   25.5 h after birth are checked for the burn.
+// - Trade ends: once the block at the close of the hour after midnight (D+1 01:00 UTC) is final, each
+//   pool of the day's tokens gets one ends line (ends.js): its last trade before midnight and whether
+//   it traded in that hour. Fee sweeps, fee claims and liquidity moves are not trades. Pump.fun curves
+//   first (one call each), oldest first. They wait below every read in the RPC queue (a read put off
+//   pages back further, an ends read does not) until 6 h after midnight, then go before the reads, so
+//   that they are done before the day is finalized in any case.
 // - Volume: each pool once, when it is 24 h old (pools/multi, 50 a call).
 // - Days: the model of each day being built is rebuilt every 2 minutes; a day is finalized (files,
-//   poster and og image, then the complete marker) once its day-end reads are done and its births have
-//   no open gap (12 h after its end in any case).
+//   poster and og image, then the complete marker) once its day-end reads and its trade ends are done
+//   and its births have no open gap (12 h after its end in any case). The complete marker and the
+//   event say what it still waited for then, and how many pools have a trade ends line; the pools
+//   without one (their lines run to their reads' last transaction) are listed in
+//   ends/<day>.fallback.json.
 import { pullBirths, backfillFloor, POLL_PAGES, API_REACH_S } from './births.js';
 import { buildTokens, resolveMintAge, MINT_PAGE_CAP } from './tokens.js';
-import { readPool, isSettled, nextRead, readsDone, CLASSES, STAGES } from './reads.js';
+import { readPool, isSettled, nextRead, readsDone, CLASSES, STAGES, WINDOW_S } from './reads.js';
 import { canonicalFlags, burnCheck } from './solana.js';
+import { tradeEnds, anchorAt, usableEnds } from './ends.js';
 import { parsePoolsMulti, volumeRow, AGE_S, BATCH } from './volume.js';
 import { buildDay } from './day.js';
 import { ImagesUnavailable } from './images.js';
@@ -36,7 +46,14 @@ export const FINALIZE_AFTER_S = 3600;
 export const FINALIZE_LATEST_S = 12 * 3600;
 // Volume of a pool read later than this after its 24 h mark is not read at all.
 export const VOLUME_WINDOW_S = 3600;
-const PRIORITY = { check: 0, dayend: 1, first: 2, rest: 3 };
+// Trade ends are read from this long after the window closes: the block at its close is final then.
+export const ENDS_AFTER_S = 120;
+// From this long after a day's end, its trade ends go before the reads in the RPC queue (endsUrgent):
+// 6 h before the day is finalized in any case, about twice what they take with the lane to themselves
+// (6 Dec 2026: 43,822 pools, about 59,600 calls, 2.8 h at 6 a second).
+export const ENDS_URGENT_S = 6 * 3600;
+// RPC queue order, lowest first.
+export const PRIORITY = { check: 0, endsUrgent: 0.5, dayend: 1, first: 2, rest: 3, ends: 4 };
 const CLASS_RANK = Object.fromEntries(CLASSES.map((c, i) => [c, i]));
 const CHECK_TRIES = 3;
 // Window signatures checked for the burn, at most, per token read.
@@ -52,7 +69,8 @@ const SAVE_EVERY_MS = 5_000;
 
 // Gaps are spans {from, to} (unix s) of pool creation times whose births were not read; a gap may keep
 // {page, pageAt}: the new_pools page its newest rows were on, and when.
-// Takes the span [from, to] out of every gap.
+// Takes the span [from, to] out of every gap. Both parts of a gap keep its page hint: the part above
+// has the same newest rows, and the part below is resumed from above its top, which is safe.
 export function coverGaps(gaps, from, to) {
   const out = [];
   for (const g of gaps) {
@@ -61,7 +79,7 @@ export function coverGaps(gaps, from, to) {
       continue;
     }
     if (g.from < from) out.push({ ...g, to: from });
-    if (g.to > to) out.push({ from: to, to: g.to });
+    if (g.to > to) out.push({ ...g, from: to });
   }
   return out;
 }
@@ -72,16 +90,30 @@ export function resumePage(gap, nowS) {
   return Math.max(1, gap.page + Math.floor((nowS - gap.pageAt) / RESUME_PAGE_S) - 1);
 }
 
-// Adds a gap, merging the ones that overlap or touch. Sorted by start.
+const withoutHint = ({ page, pageAt, ...g }) => g;
+const hintOf = (g) => (Number.isFinite(g.page) && Number.isFinite(g.pageAt) ? { page: g.page, pageAt: g.pageAt } : {});
+
+// Adds a gap, merging the ones that overlap or touch. Sorted by start. Gaps keep their page hint; a
+// merged gap keeps the hint of the gap its end (`to`) comes from, as the hint is the page of its newest
+// rows (none when that gap has none), and on a tie the hint of the gap already there.
 export function addGap(gaps, gap) {
+  // src: the gap the merged gap's end and hint come from.
   const out = [];
   for (const g of [...gaps, gap].sort((a, b) => a.from - b.from)) {
     const last = out.at(-1);
-    if (last && g.from <= last.to) last.to = Math.max(last.to, g.to);
-    else if (g.to > g.from) out.push({ from: g.from, to: g.to });
+    if (last && g.from <= last.gap.to) {
+      if (g.to > last.gap.to || (g.to === last.gap.to && last.src === gap)) {
+        last.gap = { ...withoutHint(last.gap), to: g.to, ...hintOf(g) };
+        last.src = g;
+      }
+    } else if (g.to > g.from) out.push({ gap: { ...g }, src: g });
   }
-  return out;
+  return out.map((o) => o.gap);
 }
+
+// An ends line settles its pool when the model can use it, or when it found the curve's token account
+// never used (empty: reading it again says the same). A line made for another mint settles nothing.
+const endsSettled = (e, mint) => !!e && (e.mint == null || e.mint === mint) && (usableEnds(e) || e.empty === true);
 
 export class Tracker {
   constructor({ store, cg, rpc, images = null, days = null, now = Date.now, log = quietLog, backfillMaxPages = 0 }) {
@@ -120,7 +152,23 @@ export class Tracker {
     this.lastModelAt = null;
     this.imageAt = new Map();
     this.problems = {};
-    this.counts = { tokenReads: 0, poolReads: 0, readFailures: 0, volumeCalls: 0, burnChecks: 0, mintPages: 0, mintPoolLookups: 0 };
+    // Trade ends: the anchor of each day (the first block at its window's close; read once, kept in
+    // memory), the anchor reads in flight and their retries, the pools read in flight, their retries,
+    // and the pools due.
+    this.anchors = new Map();
+    this.anchorJobs = new Map();
+    this.anchorRetry = new Map();
+    this.endsInFlight = new Map();
+    this.endsRetryAt = new Map();
+    this.endsFails = new Map();
+    this.endsList = [];
+    this.endsAt = 0;
+    this.endsBacklog = {};
+    this.endsWaiting = 0;
+    this.lastEndsFailure = null;
+    // The trade ends counts of each finished day (endsSummary), as it was finished.
+    this.endsDone = new Map();
+    this.counts = { tokenReads: 0, poolReads: 0, readFailures: 0, volumeCalls: 0, burnChecks: 0, mintPages: 0, mintPoolLookups: 0, ends: 0, endsFailures: 0, endsRpcCalls: 0 };
     this.stopping = false;
   }
 
@@ -138,6 +186,8 @@ export class Tracker {
     for (const old of [...this.store.loadedBirths]) if (old < days[0] && (this.store.isComplete(old) || old < addDays(days[0], -1))) this.store.forget(old);
     this.store.loadBirths(days);
     this.store.loadReads(days);
+    for (const day of [...this.anchors.keys()]) if (day < days[0]) this.anchors.delete(day);
+    for (const day of [...this.endsDone.keys()]) if (day < days[0]) this.endsDone.delete(day);
   }
 
   // Tokens of the window, from the rows in memory and the checks so far.
@@ -153,6 +203,7 @@ export class Tracker {
     this.skippedByDay = skippedByDay;
     this.pending = pending;
     this.dueAt = 0;
+    this.endsAt = 0;
   }
 
   saveState() {
@@ -468,6 +519,168 @@ export class Tracker {
     }
   }
 
+  // Trade ends ----------------------------------------------------------------------------------------
+
+  // Days whose trade ends are due: not finished, births read from their start, and the window closed
+  // ENDS_AFTER_S ago or more.
+  endsDays(nowS) {
+    return this.window().filter((day) => nowS >= dayStart(day) + DAY_S + WINDOW_S + ENDS_AFTER_S && !this.isClosed(day) && this.covered(day));
+  }
+
+  // The pools of a day's tokens that still need an ends line: every pool created before the window
+  // closed (a later one has no trade before it) without a line that settles it.
+  endsTodo(day) {
+    const w1 = dayStart(day) + DAY_S + WINDOW_S;
+    const out = [];
+    for (const t of this.dayTokens.get(day) ?? []) {
+      for (const p of t.pools) {
+        if (p.t < w1 && !endsSettled(this.store.ends.get(p.pool), t.mint)) out.push({ day, pool: p.pool, mint: t.mint, dex: p.dex, t: p.t });
+      }
+    }
+    return out;
+  }
+
+  // The trade ends of a day over the pools that need a line, for the tokens the model keeps: pools
+  // with a line the model uses (lines; of them, lastUnknown and pastUnknown left the last trade or the
+  // hour after midnight to the read), and the pools without one, whose lines run to their reads' last
+  // transaction: an empty line (a curve's token account with no successful signature: never used, or
+  // older than the node keeps), a read that failed, or none read yet (unread). With list, fellBack:
+  // [pool, mint, dex, why] for each of those.
+  endsSummary(day, { list = false } = {}) {
+    const w1 = dayStart(day) + DAY_S + WINDOW_S;
+    const out = { pools: 0, lines: 0, lastUnknown: 0, pastUnknown: 0, empty: 0, failed: 0, unread: 0 };
+    const fellBack = [];
+    for (const t of this.dayTokens.get(day) ?? []) {
+      if (t.ageUnknown) continue;
+      for (const p of t.pools) {
+        if (!(p.t < w1)) continue;
+        out.pools++;
+        const e = this.store.ends.get(p.pool);
+        const own = !!e && (e.mint == null || e.mint === t.mint);
+        if (own && usableEnds(e)) {
+          out.lines++;
+          if (e.lastKnown === false) out.lastUnknown++;
+          if (e.pastKnown === false) out.pastUnknown++;
+          continue;
+        }
+        const why = own && e.empty === true ? 'empty' : this.endsFails.has(p.pool) || (own && e.error) ? 'failed' : 'unread';
+        out[why]++;
+        if (list) fellBack.push([p.pool, t.mint, p.dex ?? null, why]);
+      }
+    }
+    return list ? { ...out, fellBack } : out;
+  }
+
+  // The RPC queue place of a day's trade ends: below every read until ENDS_URGENT_S after the day's
+  // end, then before them.
+  endsPriority(day, nowS) {
+    return nowS >= dayStart(day) + DAY_S + ENDS_URGENT_S ? PRIORITY.endsUrgent : PRIORITY.ends;
+  }
+
+  // The RPC calls of a day's trade ends, counted, each queued at the day's ends priority as it is made.
+  endsCallFor(day) {
+    return (method, params, opts) => {
+      this.counts.endsRpcCalls++;
+      return this.rpc.call(method, params, { ...opts, priority: this.endsPriority(day, this.nowS()) });
+    };
+  }
+
+  // The anchor of a day's ends: the first block at or after its window's close, read once and kept in
+  // memory (read again after a restart). null while it is read, and after a failure until its retry.
+  anchorFor(day, nowS) {
+    const a = this.anchors.get(day);
+    if (a) return a;
+    if (this.stopping || this.anchorJobs.has(day) || (this.anchorRetry.get(day)?.at ?? 0) > nowS) return null;
+    const p = anchorAt(this.endsCallFor(day), dayStart(day) + DAY_S + WINDOW_S, { priority: PRIORITY.ends })
+      .then((anchor) => {
+        this.anchors.set(day, anchor);
+        this.anchorRetry.delete(day);
+        this.endsAt = 0;
+      })
+      .catch((e) => {
+        if (this.stopping) return;
+        const n = (this.anchorRetry.get(day)?.n ?? 0) + 1;
+        this.anchorRetry.set(day, { n, at: this.nowS() + Math.min(3600, 60 * 2 ** n) });
+        this.lastEndsFailure = { at: this.now(), day, message: String(e?.message ?? e).slice(0, 200) };
+        this.log.warn('trade ends anchor failed', day, e);
+      })
+      .finally(() => {
+        this.anchorJobs.delete(day);
+        this.pumpEnds();
+      });
+    this.anchorJobs.set(day, p);
+    return null;
+  }
+
+  // The pools due, older days first, then pump.fun curves (one call each), then by creation.
+  computeEndsDue(nowS) {
+    const list = [];
+    const backlog = {};
+    const todoPools = new Set();
+    let waiting = 0;
+    for (const day of this.endsDays(nowS)) {
+      const todo = this.endsTodo(day);
+      backlog[day] = todo.length;
+      for (const p of todo) todoPools.add(p.pool);
+      if (!todo.length || !this.anchorFor(day, nowS)) continue;
+      for (const p of todo) {
+        if (this.endsInFlight.has(p.pool)) continue;
+        if ((this.endsRetryAt.get(p.pool) ?? 0) > nowS) waiting++;
+        else list.push(p);
+      }
+    }
+    // The retries of pools no longer due (their day finished) are dropped.
+    for (const pool of [...this.endsRetryAt.keys()]) {
+      if (todoPools.has(pool)) continue;
+      this.endsRetryAt.delete(pool);
+      this.endsFails.delete(pool);
+    }
+    list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || (a.dex === 'pump-fun' ? 0 : 1) - (b.dex === 'pump-fun' ? 0 : 1) || a.t - b.t);
+    this.endsBacklog = backlog;
+    this.endsWaiting = waiting;
+    return list;
+  }
+
+  // Keeps up to the RPC pool's capacity (plus 2) of ends reads in flight, as pumpReads does for token
+  // reads. Their calls wait in the RPC queue below every read until ENDS_URGENT_S (endsPriority).
+  pumpEnds() {
+    if (this.stopping || !this.rpc) return;
+    const nowMs = this.now();
+    if (nowMs - this.endsAt > 10_000) {
+      this.endsList = this.computeEndsDue(Math.floor(nowMs / 1000));
+      this.endsAt = nowMs;
+    }
+    const cap = this.rpc.capacity() + 2;
+    while (this.endsInFlight.size < cap && this.endsList.length) {
+      const next = this.endsList.shift();
+      if (this.endsInFlight.has(next.pool) || !this.anchors.has(next.day)) continue;
+      this.readEnds(next);
+    }
+  }
+
+  // One pool's ends line (t, the pool's creation time, tells a whole history from a node's cut). A pool
+  // whose read fails is read again later, waiting longer each time (2, 4, 8 ... up to 60 min).
+  readEnds({ day, pool, mint, dex, t }) {
+    const p = (async () => {
+      const line = await tradeEnds(this.endsCallFor(day), { pool, mint, dex, t }, { d1: dayStart(day) + DAY_S, anchor: this.anchors.get(day), at: this.nowS(), priority: PRIORITY.ends });
+      this.store.addEnds(day, [line]);
+      this.counts.ends++;
+      this.endsRetryAt.delete(pool);
+      this.endsFails.delete(pool);
+    })().catch((e) => {
+      if (this.stopping) return;
+      this.counts.endsFailures++;
+      const n = (this.endsFails.get(pool) ?? 0) + 1;
+      this.endsFails.set(pool, n);
+      this.endsRetryAt.set(pool, this.nowS() + Math.min(3600, 60 * 2 ** n));
+      this.lastEndsFailure = { at: this.now(), day, pool, message: String(e?.message ?? e).slice(0, 200) };
+    }).finally(() => {
+      this.endsInFlight.delete(pool);
+      this.pumpEnds();
+    });
+    this.endsInFlight.set(pool, p);
+  }
+
   // Volume --------------------------------------------------------------------------------------------
 
   async volume() {
@@ -535,16 +748,61 @@ export class Tracker {
     return c !== null && c !== undefined && c <= dayStart(day);
   }
 
+  // What a day still waits for before it is finalized, in this order: 'checks' (tokens not checked
+  // yet), 'births' (births not read), 'ends' (trade ends, read from ENDS_AFTER_S after the window
+  // closed) and 'reads' (day-end reads). Empty when nothing; first: only the first one.
+  waitsFor(day, { first = false } = {}) {
+    const tokens = this.dayTokens.get(day) ?? [];
+    const open = [
+      ['checks', () => tokens.some((t) => t.pending)],
+      ['births', () => this.gapsOf(day, { open: true }).length > 0],
+      ['ends', () => this.endsTodo(day).length > 0],
+      ['reads', () => !readsDone(tokens.map((t) => this.store.tokenReads.get(t.mint) ?? null), dayStart(day) + DAY_S)],
+    ];
+    const out = [];
+    for (const [what, test] of open) {
+      if (!test()) continue;
+      out.push(what);
+      if (first) break;
+    }
+    return out;
+  }
+
   ready(day, nowS) {
     const d1 = dayStart(day) + DAY_S;
     if (nowS < d1 + FINALIZE_AFTER_S) return false;
-    const tokens = this.dayTokens.get(day) ?? [];
-    if (!tokens.length) return false;
+    if (!(this.dayTokens.get(day) ?? []).length) return false;
     if (nowS >= d1 + FINALIZE_LATEST_S) return true;
-    if (tokens.some((t) => t.pending)) return false;
-    // Births of the day still to be read.
-    if (this.gapsOf(day, { open: true }).length) return false;
-    return readsDone(tokens.map((t) => this.store.tokenReads.get(t.mint) ?? null), d1);
+    return this.waitsFor(day, { first: true }).length === 0;
+  }
+
+  // The record of a finished day's trade ends: ends/<day>.fallback.json (the counts, what the day still
+  // waited for when it was finalized, and the pools whose lines run to their reads), kept for /healthz.
+  // Returns the counts.
+  endsRecord(day, nowS, forced) {
+    const { fellBack, ...counts } = this.endsSummary(day, { list: true });
+    const left = forced.length ? { forced } : {};
+    try {
+      this.store.writeEndsRecord(day, { day, at: iso(nowS), ...counts, ...left, fellBack });
+    } catch (e) {
+      this.log.warn('trade ends record not written', day, e);
+    }
+    this.endsDone.set(day, { ...counts, complete: true, ...left });
+    return counts;
+  }
+
+  // A day's trade ends for /healthz: as being read, or as the day was finished (its complete marker
+  // after a restart). null before its window closed, and for a day without tokens.
+  endsOf(day, nowS) {
+    if (this.isClosed(day)) {
+      if (!this.endsDone.has(day)) {
+        const m = this.store.completeInfo(day);
+        this.endsDone.set(day, m?.ends ? { ...m.ends, complete: true, ...(m.forced ? { forced: m.forced } : {}) } : null);
+      }
+      return this.endsDone.get(day);
+    }
+    if (nowS < dayStart(day) + DAY_S + WINDOW_S + ENDS_AFTER_S || !this.covered(day) || !this.dayTokens.get(day)?.length) return null;
+    return { ...this.endsSummary(day), complete: false };
   }
 
   async models() {
@@ -555,16 +813,23 @@ export class Tracker {
       const tokens = this.dayTokens.get(day) ?? [];
       if (!tokens.length && day !== today) continue;
       const complete = this.ready(day, nowS);
+      // What it still waits for when finalized all the same (12 h after its end).
+      const forced = complete ? this.waitsFor(day) : [];
       // A token whose mint age is still unknown is not kept as born until it is resolved.
       const kept = tokens.filter((t) => !t.ageUnknown);
       const skipped = this.skippedByDay[day] ?? null;
       const leftOut = kept.length < tokens.length ? { listed: 0, migration: 0, older: 0, ...(skipped ?? {}), unresolved: tokens.length - kept.length } : skipped;
-      const built = buildDay({ day, tokens: kept, reads: this.store.reads, volume: this.store.volume, nowS, complete, mode: 'live', leftOut, tokenReads: this.store.tokenReads });
+      // A finished day's lines run to each token's last trade (its pools' ends lines). A day in progress
+      // has no ends lines yet (they are read after its hour after midnight), so its lines run to the
+      // newest transaction read so far; while its ends are being read, a pool without one does the same.
+      const built = buildDay({ day, tokens: kept, reads: this.store.reads, volume: this.store.volume, ends: this.store.ends, nowS, complete, mode: 'live', leftOut, tokenReads: this.store.tokenReads });
       const gaps = this.gapsOf(day);
       if (gaps.length) built.model.stats.birthGaps = gaps;
       this.store.writeDay(day, { 'day.json': built.model, 'names.json': built.names, 'tokens.json': built.details });
       const entry = this.days?.get(day);
       if (complete) {
+        // The trade ends as the model has them (ends read while the images are drawn come after it).
+        const ends = this.endsRecord(day, nowS, forced);
         if (entry && this.images) {
           try {
             await this.images.renderDay(day, entry);
@@ -573,9 +838,11 @@ export class Tracker {
           }
         }
         const s = built.model.stats;
-        this.store.markComplete(day, { born: s.born, read: s.read });
-        this.store.event({ type: 'complete', day, born: s.born, read: s.read });
-        this.log.info(`${day} complete: ${s.born} tokens born, ${s.read} read`);
+        const left = forced.length ? { forced } : {};
+        this.store.markComplete(day, { born: s.born, read: s.read, ends, ...left });
+        this.store.event({ type: 'complete', day, born: s.born, read: s.read, ends, ...left });
+        const fellBack = ends.pools - ends.lines;
+        this.log.info(`${day} complete: ${s.born} tokens born, ${s.read} read; trade ends for ${ends.lines} of ${ends.pools} pools${fellBack ? ` (${fellBack} run to their reads' last transaction)` : ''}${forced.length ? `; finalized at 12 h with ${forced.join(', ')} still due` : ''}`);
       } else if (entry && this.images && nowS - (this.imageAt.get(day) ?? 0) >= PARTIAL_IMAGE_S && tokens.length) {
         this.imageAt.set(day, nowS);
         this.images.renderDay(day, entry).catch((e) => {
@@ -604,7 +871,10 @@ export class Tracker {
       this.load();
       this.job('poll', () => this.poll());
     });
-    this.every(READ_TICK_MS, () => this.pumpReads());
+    this.every(READ_TICK_MS, () => {
+      this.pumpReads();
+      this.pumpEnds();
+    });
     this.every(MODEL_MS, () => this.job('models', () => this.models()));
     this.every(VOLUME_MS, () => this.job('volume', () => this.volume()));
     this.every(SAVE_MS, () => {
@@ -623,7 +893,7 @@ export class Tracker {
       clearInterval(t);
       clearTimeout(t);
     }
-    const all = [...this.jobs, ...this.inFlight.values()];
+    const all = [...this.jobs, ...this.inFlight.values(), ...this.endsInFlight.values(), ...this.anchorJobs.values()];
     await Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(r, waitMs))]);
     this.rpc.close?.();
     this.store.flush();
@@ -641,6 +911,15 @@ export class Tracker {
       },
       checks: { pendingCanonical: this.pending.canonical.length, pendingMintAge: this.pending.mintAge.length },
       reads: { backlog: this.backlog, inFlight: this.inFlight.size, ...this.counts, stages: STAGES.map((s) => s / 60) },
+      // Trade ends: pools without an ends line by day and those waiting to be tried again (as of the
+      // last look), each day's anchor block, and each day's counts from the close of its hour after
+      // midnight (endsSummary; complete: as the day was finished, with what it still waited for then,
+      // forced). The call counts are in reads (ends, endsFailures, endsRpcCalls).
+      ends: {
+        backlog: this.endsBacklog, inFlight: this.endsInFlight.size, waiting: this.endsWaiting,
+        anchors: Object.fromEntries([...this.anchors].map(([day, a]) => [day, { slot: a.slot, time: iso(a.time) }])), lastFailure: this.lastEndsFailure,
+        days: Object.fromEntries(this.window().map((day) => [day, this.endsOf(day, this.nowS())]).filter(([, e]) => e)),
+      },
       days,
       lastModelAt: this.lastModelAt,
       problems: this.problems,

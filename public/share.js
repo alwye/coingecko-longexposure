@@ -3,7 +3,7 @@
 import * as S from './style.js';
 import { createGL, Sweep, counters, handSpeed, DAY, beatAt, pastList } from './gl.js';
 import { create2D } from './canvas2d.js';
-import { fmtInt, dateLong, hhmm, afterMidnight, findingLine, pastLine, pastShare } from './findings.js';
+import { fmtInt, dateLong, hhmm, afterMidnight, findingLine, pastLine, pastShare, dayOver, endWords } from './findings.js';
 
 // ---------------------------------------------------------------- routes and links (pure)
 
@@ -15,19 +15,23 @@ export function parseRoute(path) {
   return { kind: 'latest' };
 }
 
+/** A day still in progress: not finished, and its 24 hours have not passed (births are not final). */
+export const inProgress = (model) => !!model && model.complete === false && !dayOver(model);
+
 /**
- * The X post for a day, with its finding: "40,802 tokens were born on Solana on 6 December 2026. Half went
- * quiet within 18 minutes." Today says how many so far (its median is not final, so it is left out).
+ * The X post for a day, with its finding: "40,764 tokens were born on Solana on 6 December 2026. Half went
+ * quiet within 2.7 minutes." A day in progress (today, wherever it is opened) says how many so far; its
+ * median is not final, so it is left out.
  */
 export function dayPostText(model, today = false) {
   const st = model.stats || {};
   const n = fmtInt(Number.isFinite(st.born) ? st.born : model.n);
-  if (today) return `So far, ${n} tokens were born on Solana on ${dateLong(model.day)}.`;
+  if (today || inProgress(model)) return `So far, ${n} tokens were born on Solana on ${dateLong(model.day)}.`;
   const finding = model.complete === false ? '' : findingLine(model);
   return `${n} tokens were born on Solana on ${dateLong(model.day)}.${finding ? ` ${finding}` : ''}`;
 }
 
-/** The X post link for a day (or today). */
+/** The X post link for a day; today: the link is /today. */
 export function dayPost(origin, model, today = false) {
   const url = today ? `${origin}/today` : `${origin}/d/${model.day}`;
   return `https://x.com/intent/post?text=${encodeURIComponent(dayPostText(model, today))}&url=${encodeURIComponent(url)}`;
@@ -203,11 +207,14 @@ function drawFrame(ctx, src, st) {
   tracked(ctx, 'Data by Coingecko API  ·  Transactions read on Solana', W / 2, 1326, 0.08, 'center');
 }
 
-/** The counters' labels in the video (as on the page): while the hand moves, and once it has landed. */
+/**
+ * The counters' labels in the video (as on the page): while the hand moves, and once it has landed
+ * (st.did: endWords; a day whose trade ends are not read yet "had a transaction").
+ */
 export function videoLabels(st) {
   if (st.today) return { born: 'TOKENS BORN SO FAR', live: '' };
   if (!st.final) return { born: 'TOKENS BORN SO FAR', live: 'YET TO GO QUIET' };
-  return { born: 'TOKENS BORN', live: `HAD A TRANSACTION ${st.after || 'AFTER MIDNIGHT'}`.toUpperCase() };
+  return { born: 'TOKENS BORN', live: `${st.did || 'traded'} ${st.after || 'after midnight'}`.toUpperCase() };
 }
 
 /**
@@ -223,20 +230,24 @@ export function videoState(model, { today = false, target = DAY } = {}) {
     t: 0, open: 0, hand: 0, born: 0, live: 0, final: false, fin: 0, beat: 0,
     showLive: !today,
     after: afterMidnight(st),
+    did: endWords(model).did,
     share: today ? '' : pastShare(st),
     finalLive: Number.isFinite(st.pastMidnight) ? st.pastMidnight : null,
-    finding: today ? '' : findingLine(model),
+    // As under the page's circle and in the post: no median until the day is finished (before its
+    // trade ends are read, its lines end at the newest transaction and the median is far longer).
+    finding: today || model.complete === false ? '' : findingLine(model),
     // The landing beat (a finished day): its line while only the tokens past midnight stay lit.
     beatLine: today ? '' : pastLine(model),
   };
 }
 
 /**
- * Develop the day again off screen and record it. onFrame(canvas, progress) shows a preview.
- * today and target (minutes): a day in progress stops where the page's hand stops.
- * Returns { blob, ext } or null when cancelled.
+ * Develop the day again off screen and record it. onFrame(canvas, progress, phase) shows a preview
+ * (phase: 'open', 'develop', 'land', 'beat' or 'hold'); onFinish() once the last frame is drawn,
+ * while the file is being finished. today and target (minutes): a day in progress stops where the
+ * page's hand stops. Returns { blob, ext } or null when cancelled.
  */
-export async function recordTimelapse(model, prep, { onFrame, signal, today = false, target = DAY } = {}) {
+export async function recordTimelapse(model, prep, { onFrame, onFinish, signal, today = false, target = DAY } = {}) {
   const mime = pickMime();
   if (!mime) throw new Error('This browser cannot record video.');
   const { W, H } = VIDEO;
@@ -305,7 +316,7 @@ export async function recordTimelapse(model, prep, { onFrame, signal, today = fa
           phase = 'hold'; at = now; state.final = true;
           if (state.finalLive !== null) state.live = state.finalLive;
           if (!today) { R.heads(sweep.list, 0, END, { gain: 0 }); R.show({ open: 1, heads: false, grain: 1.2 }); }
-          // A finished day: the beat on the tokens with a transaction in the hour after midnight first.
+          // A finished day: the beat on the tokens that traded in the hour after midnight first.
           const past = !today && state.beatLine && R.select ? pastList(prep) : null;
           if (past && past.length) { R.select(past); phase = 'beat'; }
         }
@@ -319,11 +330,12 @@ export async function recordTimelapse(model, prep, { onFrame, signal, today = fa
         if (k >= HOLD) { resolve(); return; }
       }
       drawFrame(ctx, glCanvas, state);
-      if (onFrame) onFrame(comp, phase === 'develop' ? state.t / END : phase === 'open' ? 0 : 1);
+      if (onFrame) onFrame(comp, phase === 'develop' ? state.t / END : phase === 'open' ? 0 : 1, phase);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   });
+  if (!cancelled && onFinish) onFinish();
   rec.stop();
   await stopped;
   stream.getTracks().forEach((t) => t.stop());
@@ -335,17 +347,29 @@ export async function recordTimelapse(model, prep, { onFrame, signal, today = fa
 
 // ---------------------------------------------------------------- the page's share controls
 
-/** Point the post link at the day on screen (today is rebuilt every two minutes, so call it again then). */
+/**
+ * Point the post link at the day on screen (today is rebuilt every two minutes, so call it again then).
+ * today: the page is /today, and the link is too.
+ */
 export function setPostLink(model, today) {
   const a = document.getElementById('postX');
   if (a && model) a.href = dayPost(location.origin, model, today);
+}
+
+/** The page shows today at /today (a day in progress opened at /d/<day> links to that day). */
+export const todayRoute = (app) => !!app && !!app.today && !!app.route && app.route.kind === 'today';
+
+/** The recording panel's status line for a frame: progress of the develop, then the ending. */
+export function recStatus(progress, phase) {
+  if (phase === 'open' || phase === 'develop') return `Recording the time-lapse: ${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
+  return 'Recording the ending';
 }
 
 export function initShare({ app, getDay }) {
   const $ = (id) => document.getElementById(id);
   const model = getDay();
   if (!model) return;
-  setPostLink(model, app.today);
+  setPostLink(model, todayRoute(app));
 
   // Download poster: the server's PNG made into a JPEG here (a third of the size, under X's 5 MB).
   // The link itself points at the PNG, for a browser that cannot make the JPEG.
@@ -379,33 +403,39 @@ export function initShare({ app, getDay }) {
     if (ctl) return;
     ctl = new AbortController();
     const preview = $('recPreview'), pctx = preview.getContext('2d');
-    const status = $('recStatus');
+    const status = $('recStatus'), cancel = $('recCancel'), save = $('recSave');
     panel.hidden = false;
+    cancel.hidden = false;
+    // The last file's link goes until this one is saved.
+    save.hidden = true;
+    if (save.href.startsWith('blob:')) { URL.revokeObjectURL(save.href); save.removeAttribute('href'); }
     status.textContent = 'Recording the time-lapse. Keep this tab open.';
-    $('recCancel').onclick = () => ctl && ctl.abort();
+    cancel.onclick = () => ctl && ctl.abort();
     try {
       const out = await recordTimelapse(getDay(), app.prep, {
         today: app.today,
         target: app.target,
         signal: ctl.signal,
-        onFrame(c, p) {
+        onFrame(c, p, phase) {
           pctx.drawImage(c, 0, 0, preview.width, preview.height);
-          status.textContent = p < 1 ? `Recording the time-lapse: ${Math.round(p * 100)}%` : 'Finishing the file';
+          status.textContent = recStatus(p, phase);
         },
+        onFinish() { status.textContent = 'Finishing the file'; },
       });
       if (out) {
-        const url = URL.createObjectURL(out.blob);
-        const a = $('recSave');
-        a.href = url;
-        a.download = `long-exposure-${getDay().day}.${out.ext}`;
-        a.hidden = false;
-        a.click();
-        status.textContent = `Saved as ${a.download}.`;
+        save.href = URL.createObjectURL(out.blob);
+        save.download = `long-exposure-${getDay().day}.${out.ext}`;
+        save.hidden = false;
+        save.click();
+        status.textContent = `Saved as ${save.download}.`;
+        // Nothing left to cancel: Download again and Close remain.
+        cancel.hidden = true;
       } else {
         panel.hidden = true;
       }
     } catch (e) {
       status.textContent = String(e.message || 'Recording failed.');
+      cancel.hidden = true;
     } finally {
       ctl = null;
     }

@@ -49,7 +49,10 @@ test('FileDays: list, latest complete, token, find', () => {
   const hits = days.find(names.sym[k].slice(0, 2));
   assert.ok(hits.some((m) => m.mint === names.mint[k]));
   assert.ok(days.find(names.sym[k])[0].sym.toLowerCase() === names.sym[k].toLowerCase());
-  assert.deepEqual(Object.keys(days.find(P.partial)[0]), ['day', 'index', 'mint', 'sym', 'name', 'tx', 'capped', 'group']);
+  assert.deepEqual(Object.keys(days.find(P.partial)[0]), ['day', 'index', 'mint', 'sym', 'name', 'tx', 'capped', 'group', 'born']);
+  // born: the token's birth in tenths of a minute of its day, as in the day model.
+  assert.equal(days.find(P.partial)[0].born, e.model.obj.born[i]);
+  assert.ok(Number.isInteger(days.find(P.partial)[0].born));
   // capped: the count is a floor (a read of one of its pools stopped early).
   assert.equal(days.find(P.partial)[0].capped, true);
   assert.equal(days.find(P.quick)[0].capped, false);

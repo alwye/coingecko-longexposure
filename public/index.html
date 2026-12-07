@@ -27,8 +27,18 @@
       <div class="brand">
         <a class="mark" href="/">Long Exposure</a>
         <p class="when" id="when">Solana · 00:00–24:00 UTC</p>
-        <p class="sub" id="sub">Every token born on Solana in one day, one line each, from its first pool to its last transaction.</p>
+        <p class="sub" id="sub">Every token born on Solana in one day, one line each, from its first pool to its last trade.</p>
+        <p class="hint" id="hint">Hover or tap a line to read it.</p>
         <p class="note" id="note" role="status" hidden></p>
+        <div class="stagekey" id="stageKey" aria-hidden="true">
+          <ul class="key">
+            <li><i class="key pump"></i>pump.fun curve</li>
+            <li><i class="key moved"></i>moved to PumpSwap</li>
+            <li><i class="key launchpad"></i>other launchpads</li>
+            <li><i class="key direct"></i>pool made directly</li>
+          </ul>
+          <p id="keyTop">Lines that reach the top traded in the hour after midnight.</p>
+        </div>
       </div>
       <div class="tools">
         <nav class="days" aria-label="Days">
@@ -83,14 +93,14 @@
 
     <section class="read" aria-labelledby="readh">
       <h2 class="label" id="readh">How to read it</h2>
-      <p class="lede">One line per token, from its first pool to its last transaction of the day. One turn is 24 hours, clockwise from the top. Each token keeps a fixed distance from the centre, set by its address. Sort the sky and the quietest gather in the centre while the busiest form the rim.</p>
+      <p class="lede">One line per token, from its first pool to its last trade of the day. One turn is 24 hours, clockwise from the top. Each token keeps a fixed distance from the centre, set by its address. Sort the sky and the quietest gather in the centre while the busiest form the rim.</p>
       <ul class="key" id="key">
         <li><i class="key pump"></i>pump.fun curve</li>
         <li><i class="key moved"></i>moved to PumpSwap</li>
         <li><i class="key launchpad"></i>other launchpads</li>
         <li><i class="key direct"></i>pool made directly</li>
       </ul>
-      <p class="small">Brightness follows how busy a token was: each five minutes of transactions lights its stretch of the line, with a short afterglow. A line ends at the token's last transaction before midnight UTC; tokens that had a transaction in the hour after midnight run to the top. A count with a + is a floor: a read of one of the token's pools stopped early. Hover or tap a line to read it. <a href="/about">How it is made</a>.</p>
+      <p class="small">Brightness follows how busy a token was: each five minutes of transactions lights its stretch of the line, with a short afterglow. A line ends at the token's last trade before midnight UTC; tokens that traded in the hour after midnight run to the top. A count with a + is a floor: a read of one of the token's pools stopped early. Hover or tap a line to read it. <a href="/about">How it is made</a>.</p>
     </section>
 
     <section class="archive" id="archive" aria-labelledby="archh">

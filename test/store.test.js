@@ -160,3 +160,82 @@ test('mint ages: numbers, null and {t, via} objects are kept; anything else is n
   assert.deepEqual(again.mintAge.get('b'), { t: 1796600000, via: 'signatures', open: true, before: 'sig' });
   assert.deepEqual([...again.mintAge.keys()].sort(), ['a', 'b', 'c', 'd']);
 });
+
+test('trade ends: one line a pool, the last line wins; loaded with the reads, dropped by forget', () => {
+  const dir = tmp();
+  const warnings = [];
+  const s = new Store(dir, { log: { warn: (...m) => warnings.push(m.join(' ')), info() {}, error() {} } });
+  assert.ok(fs.existsSync(path.join(dir, 'ends')));
+  const a = { pool: 'P', mint: 'M', dex: 'pump-fun', via: 'vault', at: 20, last: 100, lastKnown: true, past: false, pastKnown: true };
+  const c = { pool: 'Q', mint: 'N', dex: 'pumpswap', error: 'gave up' };
+  s.addEnds('2026-12-06', [a, c]);
+  assert.equal(s.ends.get('P').last, 100);
+  assert.equal(s.ends.get('Q').error, 'gave up');
+  // A later line replaces it, whatever its read time.
+  s.addEnds('2026-12-06', [{ ...a, at: 10, last: 90 }]);
+  assert.equal(s.ends.get('P').last, 90);
+  const file = path.join(dir, 'ends', '2026-12-06.jsonl');
+  const lines = [];
+  readJsonl(file, (e) => lines.push(e));
+  assert.deepEqual(lines.map((e) => [e.pool, e.last ?? null]), [['P', 100], ['Q', null], ['P', 90]]);
+  assert.throws(() => s.addEnds('../x', [a]), /bad day/);
+
+  // A fresh store loads them with the day's reads; a half line left by a crash is skipped.
+  fs.appendFileSync(file, '{"pool":"R","via');
+  const again = new Store(dir, { log: { warn: (...m) => warnings.push(m.join(' ')), info() {}, error() {} } });
+  assert.equal(again.ends.size, 0);
+  again.loadReads(['2026-12-07']);
+  assert.equal(again.ends.size, 0);
+  again.loadReads(['2026-12-06']);
+  assert.deepEqual([...again.ends.keys()].sort(), ['P', 'Q']);
+  assert.equal(again.ends.get('P').last, 90);
+  assert.match(warnings.at(-1), /skipped 1 unreadable/);
+  // The next line starts on a new line.
+  again.addEnds('2026-12-06', [{ ...a, last: 80 }]);
+  const after = [];
+  assert.equal(readJsonl(file, (e) => after.push(e.pool)), 1);
+  assert.deepEqual(after, ['P', 'Q', 'P', 'P']);
+  assert.equal(again.ends.get('P').last, 80);
+
+  again.forget('2026-12-06');
+  assert.equal(again.ends.size, 0);
+  // Lines added to a day not loaded go too.
+  const fresh = new Store(dir);
+  fresh.addEnds('2026-12-07', [{ ...a, pool: 'S' }]);
+  assert.equal(fresh.ends.get('S').pool, 'S');
+  fresh.forget('2026-12-07');
+  assert.equal(fresh.ends.size, 0);
+  // The day builds with them.
+  const D0 = Date.parse('2026-12-06T00:00:00Z') / 1000;
+  const t = D0 + 3600;
+  const { tokens } = buildTokens([{ pool: 'P', mint: 'M', dex: 'pump-fun', t, quote: SOL, sym: 'M', name: 'M', img: null, cgId: null }], { day: '2026-12-06' });
+  const store = new Store(dir);
+  store.addReads('2026-12-06', [{ pool: 'P', mint: 'M', dex: 'pump-fun', t, at: D0 + 90000, n: 2, ok: 2, full: true, limit: 1000, last: t + 600, oldest: t, prof: [[0, 1], [10, 1]] }]);
+  store.loadReads(['2026-12-06']);
+  store.addEnds('2026-12-06', [{ ...a, last: t + 30 }]);
+  const { model } = buildDay({ day: '2026-12-06', tokens, reads: store.reads, ends: store.ends, nowS: D0 + 93600, complete: true });
+  assert.deepEqual([model.tx[0], model.end[0], model.stats.ends.pools], [1, Math.floor((t + 30 - D0) / 6), 1]);
+});
+
+test('trade ends: the record of a finished day is written whole; the complete marker is read back', () => {
+  const dir = tmp();
+  const s = new Store(dir);
+  const record = { day: '2026-12-06', at: '2026-12-07T12:00:00Z', pools: 2, lines: 1, empty: 0, failed: 1, unread: 0, forced: ['ends'], fellBack: [['P', 'M', 'pump-fun', 'failed']] };
+  s.writeEndsRecord('2026-12-06', record);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'ends', '2026-12-06.fallback.json'), 'utf8')), record);
+  // Not a day file of the ends: loading the day's lines ignores it.
+  assert.deepEqual(s.listDayFiles('ends'), []);
+  s.loadReads(['2026-12-06']);
+  assert.equal(s.ends.size, 0);
+  assert.throws(() => s.writeEndsRecord('../x', record), /bad day/);
+  // The complete marker: what was recorded as the day was finished; null when there is none.
+  assert.equal(s.completeInfo('2026-12-06'), null);
+  s.markComplete('2026-12-06', { born: 3, read: 3, ends: { pools: 2, lines: 1 }, forced: ['ends'] });
+  const m = s.completeInfo('2026-12-06');
+  assert.deepEqual([m.born, m.ends, m.forced], [3, { pools: 2, lines: 1 }, ['ends']]);
+  assert.match(m.at, /^\d{4}-\d{2}-\d{2}T/);
+  fs.writeFileSync(path.join(dir, 'days', '2026-12-06', 'complete'), '');
+  assert.equal(s.isComplete('2026-12-06'), true);
+  assert.equal(s.completeInfo('2026-12-06'), null);
+  assert.equal(s.completeInfo('../x'), null);
+});
