@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "longexposure",
+  "project_id": "b713d904-1be3-495f-9fd0-c1298ee91d13"
+}
