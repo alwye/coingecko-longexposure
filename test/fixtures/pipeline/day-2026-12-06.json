@@ -1,0 +1,1420 @@
+{
+ "_source": "Cut from the Long Exposure prototype data of 6 Dec 2026 (births-all.jsonl from Coingecko new_pools, day1206/lifespans.jsonl reads on Solana, day1206/tokens.json canonical flags, mint ages read on publicnode), as imported by scripts/import-prototype.mjs. Rows, reads and flags are unchanged; read times (at) are the importer estimates.",
+ "day": "2026-12-06",
+ "picks": {
+  "unread": "Bkw9JwBxSjV8SyYk2RZ9osutAXbfVVzjM1yi2fezpump",
+  "dbc": "tV66p1JFFfLLNmpBY2jiVKFPEvaUS3DqYe5fWx9haJE",
+  "past": "BBS9cR2XdvwQsDyRdfyr2vKKzicnXbm2rtMv8ck5pump",
+  "partial": "z4n5v6Z4oFKqsw9Xvf1j2VARjLv6D4uLUomLy2Bpump",
+  "hour": "Aegaqc19dsvmrFL6HPnfu9EnpPgF7drK34LcH6fbpump",
+  "grad": "4jMVmdZqDCBZ6oK3AqgdS1cG8WEtFQzWrggmEbzSpump",
+  "quick": "JwRmixfF6PyCCoUHtYBW4XweBaRkJTgyVDZVMDUpump",
+  "psdirect": "D8UoXo6hPy5kDgjv8X1AVZHE4AT8FykBk423maLjr2ip",
+  "direct": "AdMZdp6NDszykV3kJD8z6fncusqzd3DeVU72aQs2qva9",
+  "migration": "EsHwoypmMYykbevNJLSEsSPtKnxo1du9xsYvs1aNpump",
+  "sameSecond": "Cus4cb8qG82QwEnPo4msBLvDZyBy4mmCWVCSCk3ypump",
+  "listed": "5Y8NV33Vv7WbnLfq3zBcKSdYPrk7g2KoiQoe7M2tcxp5",
+  "older": "9qejfbxPBghzoHi24H379Hi2arm182oXo23wxwFPeyMJ",
+  "nextDay": "74rCXdsnG58RXA4TT12wSkZ8Wmaqc2RacVkjxET6pump",
+  "sol": "AVQZ6gnQysLt1RDjP2BbxdFUbP74zWmN729n16eqHP7m"
+ },
+ "rows": [
+  {
+   "pool": "FVc6dSASPcoy9K2ZY7PHqP7U7C7PT7tQRrmNRk8HQmK3",
+   "dex": "pump-fun",
+   "t": 1796515202,
+   "mint": "Bkw9JwBxSjV8SyYk2RZ9osutAXbfVVzjM1yi2fezpump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "ICE",
+   "name": "ICE",
+   "img": "https://assets.geckoterminal.com/t2ehdjnt6604v9gso9vqjptxwomb",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0,
+    "h24": 0
+   },
+   "tx24": {
+    "buys": 0,
+    "sells": 0,
+    "buyers": 0,
+    "sellers": 0,
+    "unique_traders": 0
+   },
+   "fdv": 6.287031314,
+   "mcap": null,
+   "res": 4.207,
+   "price": 3.0294806106814614e-9,
+   "readAt": 1796615811
+  },
+  {
+   "pool": "HWprmA81duotXjgN7zDkjJo9kd4wPJFQ8LBn7337J3Vx",
+   "dex": "meteora-dbc",
+   "t": 1796515726,
+   "mint": "tV66p1JFFfLLNmpBY2jiVKFPEvaUS3DqYe5fWx9haJE",
+   "quote": "Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+   "sym": "SI",
+   "name": "Space Inu",
+   "img": null,
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0,
+    "h24": 228.5349875945
+   },
+   "tx24": {
+    "buys": 1,
+    "sells": 2,
+    "buyers": 1,
+    "sellers": 2,
+    "unique_traders": 3
+   },
+   "fdv": 1953.547689,
+   "mcap": null,
+   "res": 1944.7907,
+   "price": 0.0000019535476890060695,
+   "readAt": 1796615808
+  },
+  {
+   "pool": "52uwWgqaf8q1fTAzU87jjhzMZ9giRGXwHkSWLhRHz8Rs",
+   "dex": "pump-fun",
+   "t": 1796517336,
+   "mint": "BBS9cR2XdvwQsDyRdfyr2vKKzicnXbm2rtMv8ck5pump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "INUX",
+   "name": "Alien Shiba Inux",
+   "img": "https://assets.geckoterminal.com/uvhxz7f7sdv94s2xji1ivr0p703d",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0,
+    "h24": 327.1057533749
+   },
+   "tx24": {
+    "buys": 27,
+    "sells": 22,
+    "buyers": 2,
+    "sellers": 1,
+    "unique_traders": 2
+   },
+   "fdv": 3049.782946,
+   "mcap": null,
+   "res": 1458.4794,
+   "price": 0.000001524891472804244,
+   "readAt": 1796615795
+  },
+  {
+   "pool": "6oF2WW7sCHFpiFkWdqVj3V6rfod1AU5NY7CV9NtnrsQN",
+   "dex": "pump-fun",
+   "t": 1796518805,
+   "mint": "z4n5v6Z4oFKqsw9Xvf1j2VARjLv6D4uLUomLy2Bpump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "DAWG",
+   "name": "Got that DAWG in me",
+   "img": "https://assets.geckoterminal.com/l3wjukhbrcj8lz0lou3nyxqrq7t5",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0.972446075,
+    "h24": 5201.5589473358
+   },
+   "tx24": {
+    "buys": 83,
+    "sells": 72,
+    "buyers": 53,
+    "sellers": 42,
+    "unique_traders": 57
+   },
+   "fdv": 4998.757033,
+   "mcap": null,
+   "res": 3074.1936,
+   "price": 0.000004998757033338747,
+   "readAt": 1796615786
+  },
+  {
+   "pool": "BH2fX3it7nEpfKtAN4PY3MfqBoqt5iGdYCChuG9u6pgd",
+   "dex": "pump-fun",
+   "t": 1796520284,
+   "mint": "Aegaqc19dsvmrFL6HPnfu9EnpPgF7drK34LcH6fbpump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "AI",
+   "name": "Animal Influencers",
+   "img": "https://assets.geckoterminal.com/gtsjewonlr1be3ot2hzk0ddnt50a",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0,
+    "h24": 405.2970248045
+   },
+   "tx24": {
+    "buys": 0,
+    "sells": 6,
+    "buyers": 0,
+    "sellers": 6,
+    "unique_traders": 6
+   },
+   "fdv": 1682.012082,
+   "mcap": null,
+   "res": 1394.6328,
+   "price": 0.0000016820120823073005,
+   "readAt": 1796615778
+  },
+  {
+   "pool": "Dyk2mebnBGdCkeCPyxivjaNRokr7zAec3n3Q7DfN84nZ",
+   "dex": "pump-fun",
+   "t": 1796523661,
+   "mint": "4jMVmdZqDCBZ6oK3AqgdS1cG8WEtFQzWrggmEbzSpump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "BULLSEYE",
+   "name": "TARGET INC.",
+   "img": "https://assets.geckoterminal.com/uqhf3pdqihrw3y90oco4fdmq48qo",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0,
+    "h24": 579.3620693788
+   },
+   "tx24": {
+    "buys": 73,
+    "sells": 64,
+    "buyers": 8,
+    "sellers": 6,
+    "unique_traders": 10
+   },
+   "fdv": 1103.41795,
+   "mcap": null,
+   "res": 0,
+   "price": 5.517089750443536e-7,
+   "readAt": 1796615758
+  },
+  {
+   "pool": "2uWZUreK3QCBUTGV2TKr5cPfND2sbo5BiKpvBmu5dedV",
+   "dex": "pumpswap",
+   "t": 1796569907,
+   "mint": "4jMVmdZqDCBZ6oK3AqgdS1cG8WEtFQzWrggmEbzSpump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "BULLSEYE",
+   "name": "TARGET INC.",
+   "img": "https://assets.geckoterminal.com/uqhf3pdqihrw3y90oco4fdmq48qo",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0,
+    "h24": 360.832794397
+   },
+   "tx24": {
+    "buys": 77,
+    "sells": 66,
+    "buyers": 32,
+    "sellers": 22,
+    "unique_traders": 34
+   },
+   "fdv": 20.78632106,
+   "mcap": null,
+   "res": 28.6242,
+   "price": 1.0393160530496582e-8,
+   "readAt": 1796615555
+  },
+  {
+   "pool": "CYj4V1GgyFhkypwH27S7gX9ngfiCvyuNNUeTBoGuNWpr",
+   "dex": "pump-fun",
+   "t": 1796527816,
+   "mint": "JwRmixfF6PyCCoUHtYBW4XweBaRkJTgyVDZVMDUpump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "MONY",
+   "name": "MONEYY",
+   "img": "https://assets.geckoterminal.com/2xyua17nx51z6mxj9udel11jt8a1",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 0,
+    "h24": 882.2768272897
+   },
+   "tx24": {
+    "buys": 2,
+    "sells": 1,
+    "buyers": 2,
+    "sellers": 1,
+    "unique_traders": 2
+   },
+   "fdv": 5899.232732,
+   "mcap": null,
+   "res": 2215.6685,
+   "price": 0.000002949616366476404,
+   "readAt": 1796615732
+  },
+  {
+   "pool": "Ee9qb7Gbx9Eup28HFLjEH3U6kyh9LLC1Td9T3FkdsoLs",
+   "dex": "pumpswap",
+   "t": 1796601582,
+   "mint": "D8UoXo6hPy5kDgjv8X1AVZHE4AT8FykBk423maLjr2ip",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "MINT",
+   "name": "Mint Desk",
+   "img": null,
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 5377.689753775,
+    "h24": 5377.689753775
+   },
+   "tx24": {
+    "buys": 261,
+    "sells": 45,
+    "buyers": 248,
+    "sellers": 29,
+    "unique_traders": 249
+   },
+   "fdv": 1795746.189,
+   "mcap": null,
+   "res": 0.003021721154,
+   "price": 0.001795746189204529,
+   "readAt": 1796615355
+  },
+  {
+   "pool": "Fvikt2FBvbotQ28Wp3WewqUkJRmARyttz4feL8575U9A",
+   "dex": "fluxbeam",
+   "t": 1796597865,
+   "mint": "AdMZdp6NDszykV3kJD8z6fncusqzd3DeVU72aQs2qva9",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "SAT",
+   "name": "Sat The Cat",
+   "img": "https://assets.geckoterminal.com/hzelfifi5e3veagrgmz8h05eqjmi",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 5409.8266981721,
+    "h24": 5409.8266981721
+   },
+   "tx24": {
+    "buys": 300,
+    "sells": 0,
+    "buyers": 20,
+    "sellers": 0,
+    "unique_traders": 20
+   },
+   "fdv": 758740.526914313,
+   "mcap": null,
+   "res": 758128.941,
+   "price": 0.0007638049120702939,
+   "readAt": 1796615379
+  },
+  {
+   "pool": "GsVW8sYVSMJoJLhhptBmW1k29XJ4pTi3EP8c74hjkyai",
+   "dex": "pumpswap",
+   "t": 1796596264,
+   "mint": "EsHwoypmMYykbevNJLSEsSPtKnxo1du9xsYvs1aNpump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "SI",
+   "name": "Singularity Inu",
+   "img": "https://assets.geckoterminal.com/j3j5o5rvpkl2tmhnzga4w21rnt7h",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 6759.9764293619,
+    "h24": 6759.9764293619
+   },
+   "tx24": {
+    "buys": 30,
+    "sells": 50,
+    "buyers": 27,
+    "sellers": 37,
+    "unique_traders": 44
+   },
+   "fdv": 1124.4496458281,
+   "mcap": null,
+   "res": 1169.8636,
+   "price": 0.000001173538218817298,
+   "readAt": 1796615390
+  },
+  {
+   "pool": "AjX9NaHkFZZat8F5BMmVcQnmifiA6v9vmKZDJZioPfLh",
+   "dex": "pumpswap",
+   "t": 1796601569,
+   "mint": "Cus4cb8qG82QwEnPo4msBLvDZyBy4mmCWVCSCk3ypump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "USAR",
+   "name": "United States Asset Reserve",
+   "img": "https://assets.geckoterminal.com/0a2xaqe5qufphi0pzpb0t59q1y7l",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 182173.680960358,
+    "h24": 182173.680960358
+   },
+   "tx24": {
+    "buys": 34,
+    "sells": 100,
+    "buyers": 12,
+    "sellers": 5,
+    "unique_traders": 12
+   },
+   "fdv": 32836503.2276901,
+   "mcap": null,
+   "res": 376925.5645,
+   "price": 0.03283752415498281,
+   "readAt": 1796615355
+  },
+  {
+   "pool": "7MBRpJgtJKtVSw3dAV4fFk62pcQfZzyesxVDmyxEJGgY",
+   "dex": "pump-fun",
+   "t": 1796601569,
+   "mint": "Cus4cb8qG82QwEnPo4msBLvDZyBy4mmCWVCSCk3ypump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "USAR",
+   "name": "United States Asset Reserve",
+   "img": "https://assets.geckoterminal.com/0a2xaqe5qufphi0pzpb0t59q1y7l",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 5211.3798260821,
+    "h24": 5211.3798260821
+   },
+   "tx24": {
+    "buys": 1,
+    "sells": 0,
+    "buyers": 1,
+    "sellers": 0,
+    "unique_traders": 1
+   },
+   "fdv": 6570.6944950196,
+   "mcap": null,
+   "res": 0,
+   "price": 0.000006570898784619914,
+   "readAt": 1796615355
+  },
+  {
+   "pool": "C2JZDMg8kXPuEKYV19y3g6e5HjP3DfK2276zZ31CJqgH",
+   "dex": "orca",
+   "t": 1796598717,
+   "mint": "5Y8NV33Vv7WbnLfq3zBcKSdYPrk7g2KoiQoe7M2tcxp5",
+   "quote": "BzaYb37TkhSMW8d7Xfa1zB697NWZdRG9DGWesdiYs5qA",
+   "sym": "ONYC",
+   "name": "Onchain Yield Coin",
+   "img": "https://coin-images.coingecko.com/coins/images/67072/large/3D_ONYC.png?1779524172",
+   "cgId": "onyc",
+   "vol": {
+    "m5": 0,
+    "h1": 386.1486391762,
+    "h6": 739.2734974835,
+    "h24": 739.2734974835
+   },
+   "tx24": {
+    "buys": 3,
+    "sells": 7,
+    "buyers": 3,
+    "sellers": 6,
+    "unique_traders": 9
+   },
+   "fdv": 279503096.246545,
+   "mcap": 250769141.55373,
+   "res": 8585.5029,
+   "price": 1.1769778173185588,
+   "readAt": 1796615373
+  },
+  {
+   "pool": "ArUCWRRKcxkSHksu5h5VubjuU3V7y2J6fZefAygmukBu",
+   "dex": "raydium",
+   "t": 1796586403,
+   "mint": "9qejfbxPBghzoHi24H379Hi2arm182oXo23wxwFPeyMJ",
+   "quote": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+   "sym": "LAURA",
+   "name": "Laura Sats",
+   "img": "https://assets.geckoterminal.com/zjpn8l1ax07uuub093jc0r1nptgv",
+   "cgId": null,
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 45.8668567087,
+    "h24": 12016.1938885348
+   },
+   "tx24": {
+    "buys": 92,
+    "sells": 149,
+    "buyers": 62,
+    "sellers": 89,
+    "unique_traders": 95
+   },
+   "fdv": 1457.633572,
+   "mcap": null,
+   "res": 2552.2892,
+   "price": 0.0000014576335721907002,
+   "readAt": 1796615451
+  },
+  {
+   "pool": "8eUFPpJ3VBiLFA3AXZMQKsauheLhHENWmVqgKX879p8w",
+   "dex": "pump-fun",
+   "t": 1796615132,
+   "mint": "74rCXdsnG58RXA4TT12wSkZ8Wmaqc2RacVkjxET6pump",
+   "quote": "So11111111111111111111111111111111111111112",
+   "sym": "Cupsea",
+   "name": "Cupsea",
+   "img": "https://assets.geckoterminal.com/4rw42qeb93wofw7vv73ndcq7eaoy",
+   "cgId": null,
+   "vol": {
+    "m5": 121.4124483044,
+    "h1": 121.4124483044,
+    "h6": 121.4124483044,
+    "h24": 121.4124483044
+   },
+   "tx24": {
+    "buys": 1,
+    "sells": 1,
+    "buyers": 1,
+    "sellers": 1,
+    "unique_traders": 1
+   },
+   "fdv": 1776.125536,
+   "mcap": null,
+   "res": 1408.6476,
+   "price": 0.0000017761255357327985,
+   "readAt": 1796615281
+  },
+  {
+   "pool": "AVQZ6gnQysLt1RDjP2BbxdFUbP74zWmN729n16eqHP7m",
+   "dex": "meteora-dlmm-pro",
+   "t": 1796601252,
+   "mint": "So11111111111111111111111111111111111111112",
+   "quote": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "sym": "SOL",
+   "name": "Wrapped SOL",
+   "img": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+   "cgId": "wrapped-solana",
+   "vol": {
+    "m5": 0,
+    "h1": 0,
+    "h6": 11014.7339653557,
+    "h24": 11014.7339653557
+   },
+   "tx24": {
+    "buys": 95,
+    "sells": 82,
+    "buyers": 23,
+    "sellers": 23,
+    "unique_traders": 29
+   },
+   "fdv": 834899820.231703,
+   "mcap": 834598523.227651,
+   "res": 348.3539,
+   "price": 60.800868467262916,
+   "readAt": 1796615356
+  }
+ ],
+ "reads": [
+  {
+   "pool": "HWprmA81duotXjgN7zDkjJo9kd4wPJFQ8LBn7337J3Vx",
+   "mint": "tV66p1JFFfLLNmpBY2jiVKFPEvaUS3DqYe5fWx9haJE",
+   "dex": "meteora-dbc",
+   "t": 1796515726,
+   "at": 1796618580,
+   "n": 46,
+   "ok": 46,
+   "full": true,
+   "limit": 100,
+   "last": 1796584077,
+   "oldest": 1796515726,
+   "prof": [
+    [
+     0,
+     17
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     9,
+     2
+    ],
+    [
+     16,
+     4
+    ],
+    [
+     21,
+     1
+    ],
+    [
+     38,
+     4
+    ],
+    [
+     40,
+     2
+    ],
+    [
+     42,
+     1
+    ],
+    [
+     43,
+     2
+    ],
+    [
+     82,
+     1
+    ],
+    [
+     144,
+     1
+    ],
+    [
+     149,
+     1
+    ],
+    [
+     849,
+     2
+    ],
+    [
+     857,
+     1
+    ],
+    [
+     1139,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "52uwWgqaf8q1fTAzU87jjhzMZ9giRGXwHkSWLhRHz8Rs",
+   "mint": "BBS9cR2XdvwQsDyRdfyr2vKKzicnXbm2rtMv8ck5pump",
+   "dex": "pump-fun",
+   "t": 1796517336,
+   "at": 1796618220,
+   "n": 65,
+   "ok": 65,
+   "full": true,
+   "limit": 100,
+   "last": 1796606679,
+   "oldest": 1796517336,
+   "prof": [
+    [
+     0,
+     13
+    ],
+    [
+     18,
+     1
+    ],
+    [
+     336,
+     15
+    ],
+    [
+     337,
+     7
+    ],
+    [
+     338,
+     6
+    ],
+    [
+     339,
+     8
+    ],
+    [
+     340,
+     10
+    ],
+    [
+     341,
+     3
+    ],
+    [
+     347,
+     1
+    ],
+    [
+     1489,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "6oF2WW7sCHFpiFkWdqVj3V6rfod1AU5NY7CV9NtnrsQN",
+   "mint": "z4n5v6Z4oFKqsw9Xvf1j2VARjLv6D4uLUomLy2Bpump",
+   "dex": "pump-fun",
+   "t": 1796518805,
+   "at": 1796616290,
+   "n": 1000,
+   "ok": 825,
+   "full": false,
+   "limit": 1000,
+   "last": 1796598477,
+   "oldest": 1796521408,
+   "prof": [
+    [
+     43,
+     197
+    ],
+    [
+     49,
+     1
+    ],
+    [
+     53,
+     26
+    ],
+    [
+     69,
+     1
+    ],
+    [
+     210,
+     115
+    ],
+    [
+     214,
+     1
+    ],
+    [
+     215,
+     1
+    ],
+    [
+     217,
+     1
+    ],
+    [
+     220,
+     2
+    ],
+    [
+     230,
+     1
+    ],
+    [
+     240,
+     1
+    ],
+    [
+     248,
+     1
+    ],
+    [
+     258,
+     91
+    ],
+    [
+     259,
+     10
+    ],
+    [
+     267,
+     18
+    ],
+    [
+     268,
+     191
+    ],
+    [
+     291,
+     6
+    ],
+    [
+     292,
+     36
+    ],
+    [
+     293,
+     17
+    ],
+    [
+     294,
+     19
+    ],
+    [
+     295,
+     2
+    ],
+    [
+     297,
+     2
+    ],
+    [
+     298,
+     1
+    ],
+    [
+     300,
+     1
+    ],
+    [
+     308,
+     1
+    ],
+    [
+     310,
+     2
+    ],
+    [
+     318,
+     1
+    ],
+    [
+     323,
+     1
+    ],
+    [
+     408,
+     5
+    ],
+    [
+     410,
+     2
+    ],
+    [
+     412,
+     1
+    ],
+    [
+     416,
+     3
+    ],
+    [
+     428,
+     1
+    ],
+    [
+     432,
+     6
+    ],
+    [
+     434,
+     3
+    ],
+    [
+     442,
+     1
+    ],
+    [
+     530,
+     10
+    ],
+    [
+     540,
+     3
+    ],
+    [
+     546,
+     8
+    ],
+    [
+     547,
+     1
+    ],
+    [
+     548,
+     6
+    ],
+    [
+     550,
+     6
+    ],
+    [
+     551,
+     6
+    ],
+    [
+     552,
+     2
+    ],
+    [
+     562,
+     1
+    ],
+    [
+     563,
+     1
+    ],
+    [
+     578,
+     1
+    ],
+    [
+     754,
+     1
+    ],
+    [
+     773,
+     1
+    ],
+    [
+     1026,
+     2
+    ],
+    [
+     1036,
+     1
+    ],
+    [
+     1043,
+     1
+    ],
+    [
+     1111,
+     1
+    ],
+    [
+     1112,
+     1
+    ],
+    [
+     1118,
+     1
+    ],
+    [
+     1309,
+     1
+    ],
+    [
+     1327,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "BH2fX3it7nEpfKtAN4PY3MfqBoqt5iGdYCChuG9u6pgd",
+   "mint": "Aegaqc19dsvmrFL6HPnfu9EnpPgF7drK34LcH6fbpump",
+   "dex": "pump-fun",
+   "t": 1796520284,
+   "at": 1796618010,
+   "n": 32,
+   "ok": 29,
+   "full": true,
+   "limit": 100,
+   "last": 1796536392,
+   "oldest": 1796520284,
+   "prof": [
+    [
+     0,
+     9
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     6,
+     1
+    ],
+    [
+     10,
+     1
+    ],
+    [
+     14,
+     1
+    ],
+    [
+     20,
+     1
+    ],
+    [
+     30,
+     2
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     80,
+     1
+    ],
+    [
+     167,
+     1
+    ],
+    [
+     239,
+     4
+    ],
+    [
+     268,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "Dyk2mebnBGdCkeCPyxivjaNRokr7zAec3n3Q7DfN84nZ",
+   "mint": "4jMVmdZqDCBZ6oK3AqgdS1cG8WEtFQzWrggmEbzSpump",
+   "dex": "pump-fun",
+   "t": 1796523661,
+   "at": 1796617710,
+   "n": 100,
+   "ok": 100,
+   "full": false,
+   "limit": 100,
+   "last": 1796610258,
+   "oldest": 1796540859,
+   "prof": [
+    [
+     286,
+     5
+    ],
+    [
+     287,
+     9
+    ],
+    [
+     288,
+     3
+    ],
+    [
+     290,
+     1
+    ],
+    [
+     302,
+     1
+    ],
+    [
+     768,
+     13
+    ],
+    [
+     769,
+     35
+    ],
+    [
+     770,
+     31
+    ],
+    [
+     782,
+     1
+    ],
+    [
+     1443,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "2uWZUreK3QCBUTGV2TKr5cPfND2sbo5BiKpvBmu5dedV",
+   "mint": "4jMVmdZqDCBZ6oK3AqgdS1cG8WEtFQzWrggmEbzSpump",
+   "dex": "pumpswap",
+   "t": 1796569907,
+   "at": 1796618130,
+   "n": 100,
+   "ok": 29,
+   "full": false,
+   "limit": 100,
+   "last": 1796591506,
+   "oldest": 1796569923,
+   "prof": [
+    [
+     0,
+     10
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     4,
+     1
+    ],
+    [
+     5,
+     2
+    ],
+    [
+     11,
+     1
+    ],
+    [
+     15,
+     1
+    ],
+    [
+     26,
+     1
+    ],
+    [
+     30,
+     1
+    ],
+    [
+     34,
+     1
+    ],
+    [
+     39,
+     1
+    ],
+    [
+     41,
+     1
+    ],
+    [
+     44,
+     1
+    ],
+    [
+     46,
+     1
+    ],
+    [
+     57,
+     1
+    ],
+    [
+     60,
+     2
+    ],
+    [
+     287,
+     1
+    ],
+    [
+     359,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "CYj4V1GgyFhkypwH27S7gX9ngfiCvyuNNUeTBoGuNWpr",
+   "mint": "JwRmixfF6PyCCoUHtYBW4XweBaRkJTgyVDZVMDUpump",
+   "dex": "pump-fun",
+   "t": 1796527816,
+   "at": 1796617290,
+   "n": 3,
+   "ok": 3,
+   "full": true,
+   "limit": 100,
+   "last": 1796527821,
+   "oldest": 1796527816,
+   "prof": [
+    [
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "pool": "Ee9qb7Gbx9Eup28HFLjEH3U6kyh9LLC1Td9T3FkdsoLs",
+   "mint": "D8UoXo6hPy5kDgjv8X1AVZHE4AT8FykBk423maLjr2ip",
+   "dex": "pumpswap",
+   "t": 1796601582,
+   "at": 1796616290,
+   "n": 384,
+   "ok": 315,
+   "full": true,
+   "limit": 1000,
+   "last": 1796602107,
+   "oldest": 1796601582,
+   "prof": [
+    [
+     0,
+     125
+    ],
+    [
+     1,
+     142
+    ],
+    [
+     2,
+     47
+    ],
+    [
+     8,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "Fvikt2FBvbotQ28Wp3WewqUkJRmARyttz4feL8575U9A",
+   "mint": "AdMZdp6NDszykV3kJD8z6fncusqzd3DeVU72aQs2qva9",
+   "dex": "fluxbeam",
+   "t": 1796597865,
+   "at": 1796616290,
+   "n": 302,
+   "ok": 302,
+   "full": true,
+   "limit": 1000,
+   "last": 1796600264,
+   "oldest": 1796597858,
+   "prof": [
+    [
+     -1,
+     1
+    ],
+    [
+     0,
+     9
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     9
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     9,
+     8
+    ],
+    [
+     10,
+     9
+    ],
+    [
+     11,
+     8
+    ],
+    [
+     12,
+     8
+    ],
+    [
+     13,
+     8
+    ],
+    [
+     14,
+     9
+    ],
+    [
+     15,
+     7
+    ],
+    [
+     16,
+     9
+    ],
+    [
+     17,
+     8
+    ],
+    [
+     18,
+     8
+    ],
+    [
+     19,
+     9
+    ],
+    [
+     20,
+     8
+    ],
+    [
+     21,
+     8
+    ],
+    [
+     22,
+     9
+    ],
+    [
+     23,
+     8
+    ],
+    [
+     24,
+     8
+    ],
+    [
+     25,
+     9
+    ],
+    [
+     26,
+     8
+    ],
+    [
+     27,
+     8
+    ],
+    [
+     28,
+     8
+    ],
+    [
+     29,
+     9
+    ],
+    [
+     30,
+     8
+    ],
+    [
+     31,
+     9
+    ],
+    [
+     32,
+     8
+    ],
+    [
+     33,
+     8
+    ],
+    [
+     34,
+     8
+    ],
+    [
+     35,
+     9
+    ],
+    [
+     36,
+     1
+    ],
+    [
+     39,
+     1
+    ]
+   ]
+  },
+  {
+   "pool": "ArUCWRRKcxkSHksu5h5VubjuU3V7y2J6fZefAygmukBu",
+   "mint": "9qejfbxPBghzoHi24H379Hi2arm182oXo23wxwFPeyMJ",
+   "dex": "raydium",
+   "t": 1796586403,
+   "at": 1796616080,
+   "n": 300,
+   "ok": 245,
+   "full": true,
+   "limit": 1000,
+   "last": 1796606250,
+   "oldest": 1796586402,
+   "prof": [
+    [
+     -1,
+     1
+    ],
+    [
+     0,
+     199
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     3
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     14,
+     3
+    ],
+    [
+     15,
+     2
+    ],
+    [
+     38,
+     4
+    ],
+    [
+     40,
+     1
+    ],
+    [
+     43,
+     1
+    ],
+    [
+     231,
+     1
+    ],
+    [
+     283,
+     1
+    ],
+    [
+     322,
+     1
+    ],
+    [
+     324,
+     1
+    ],
+    [
+     330,
+     1
+    ]
+   ]
+  }
+ ],
+ "tokenReads": [],
+ "canonical": {
+  "2uWZUreK3QCBUTGV2TKr5cPfND2sbo5BiKpvBmu5dedV": true,
+  "Ee9qb7Gbx9Eup28HFLjEH3U6kyh9LLC1Td9T3FkdsoLs": false,
+  "GsVW8sYVSMJoJLhhptBmW1k29XJ4pTi3EP8c74hjkyai": true,
+  "AjX9NaHkFZZat8F5BMmVcQnmifiA6v9vmKZDJZioPfLh": true
+ },
+ "mintAge": {
+  "D8UoXo6hPy5kDgjv8X1AVZHE4AT8FykBk423maLjr2ip": 1796601581,
+  "AdMZdp6NDszykV3kJD8z6fncusqzd3DeVU72aQs2qva9": 1796597839,
+  "9qejfbxPBghzoHi24H379Hi2arm182oXo23wxwFPeyMJ": 1796514607
+ }
+}

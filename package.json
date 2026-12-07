@@ -1,0 +1,18 @@
+{
+  "name": "longexposure",
+  "version": "0.1.0",
+  "description": "Every token born on Solana in one UTC day, drawn as one long-exposure photograph.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.4"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test 'test/*.test.js'",
+    "replay": "node src/server.js --replay",
+    "snapshot": "node scripts/snapshot.mjs",
+    "import": "node scripts/import-prototype.mjs"
+  },
+  "license": "MIT"
+}

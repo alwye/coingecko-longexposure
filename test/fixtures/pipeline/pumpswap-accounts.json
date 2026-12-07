@@ -1,0 +1,21 @@
+{
+ "_source": "Two PumpSwap pool accounts (first 211 bytes, base64) copied from apps/tollbooth/test/fixtures/newpools/gma-pools.json: Solana getMultipleAccounts on https://api.mainnet-beta.solana.com, sent 2026-12-06T14:26:19.872Z, params [keys, {encoding: base64, commitment: confirmed, dataSlice: {offset: 0, length: 211}}]. The first was made by the pump.fun migration (canonical), the second by a wallet.",
+ "accounts": [
+  {
+   "key": "DjRmnhdo99bPqfUzzAtEMTFfK7txWJJPmMxBAk6Wnk8i",
+   "owner": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+   "data": [
+    "8ZptBBGxbbz+AADNfQjqhbuPkKGPBMQ18jdv7gtaZ52U6FDZEf9JThPPBWp+NM0ChkkaAF89rWURBPKGRCrjH0CMUkHMCl/O/H8/BpuIV/6rgYT7aH9jRhjANdrEOdwa6ztVmKDwAAAAAAFFt6iXFqZVscUMl9Y0dRJvZObITjI0b7bm3IiajE+lBAfF02lESkjAFyJpr8lpCYfDRj0qag4KkwNx0p4zER6p5stpoDFFQCAxOVWG4O8mpzJ0CViN/9d6nM7LcZvRm02+R2tZ0AMAAA==",
+    "base64"
+   ]
+  },
+  {
+   "key": "9iW1ZxmbNACru9JCDAQYQSxTA2sxt19UafdmSG8SFtne",
+   "owner": "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
+   "data": [
+    "8ZptBBGxbbz9AADFrGK7udS7hpKF3Wf80v312Z1XmcodowuPwXFWdhD3AWha3b57plOYjt5j/viuXGnV1nDFrXkAwEERDyvBog1N0iR7ZEuV99fSch6/Vm/BByz9pKx3DxZHQkN9NKsN1imO8UaNnfS9T0Z15ASZdqNTaB6loGAKKe4smhsHDmmDGuEZTU2reRiZvMmFEtg81m6ROvzvto/0OCVpy0YO4SLZWFdCu9XvChAMSaDEmqf1n8Fj5IaaTgjR/EUuG36ncogv3wZ1DwAAAA==",
+    "base64"
+   ]
+  }
+ ]
+}

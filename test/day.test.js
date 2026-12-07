@@ -1,0 +1,298 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { buildTokens, SOL } from '../src/tokens.js';
+import { buildDay, tokenPayload, tokenFacts, fnv1a32, skyOf, orderOf, SURVIVAL_T, BIN_S, MIDNIGHT, ATTRIBUTION, ATTRIBUTION_URL } from '../src/day.js';
+import { mergeReads, summarise } from '../src/reads.js';
+
+// Real rows and reads of 6 Dec 2026 (see _source in the fixture). The expected numbers below were
+// worked out by hand from the fixture (born, end in tenths of a minute from 00:00 UTC), under the day
+// rules: only transactions before midnight count; past is a transaction in [00:00, 01:00) on 7 Dec.
+const fx = JSON.parse(fs.readFileSync(new URL('./fixtures/pipeline/day-2026-12-06.json', import.meta.url), 'utf8'));
+const P = fx.picks;
+const D0 = 1796515200;
+const D1 = D0 + 86400;
+const reads = new Map(fx.reads.map((r) => [r.pool, r]));
+const built = buildTokens(fx.rows, { canonical: new Map(Object.entries(fx.canonical)), mintAge: new Map(Object.entries(fx.mintAge)), day: '2026-12-06' });
+const NOW = Date.parse('2026-12-07T05:00:00Z') / 1000;
+const { model, names, details } = buildDay({ day: '2026-12-06', tokens: built.tokens, reads, nowS: NOW, complete: true, mode: 'live', leftOut: built.skipped });
+const at = (key) => names.mint.indexOf(P[key]);
+
+test('the day files start with the attribution and share asOf', () => {
+  for (const f of [model, names, details]) {
+    assert.deepEqual(Object.keys(f).slice(0, 3), ['attribution', 'attributionUrl', 'mode']);
+    assert.equal(f.attribution, ATTRIBUTION);
+    assert.equal(f.attributionUrl, ATTRIBUTION_URL);
+    assert.equal(f.day, '2026-12-06');
+    assert.equal(f.asOf, '2026-12-07T05:00:00Z');
+  }
+  assert.equal(model.complete, true);
+  assert.deepEqual(model.groups, ['pump', 'launchpad', 'direct']);
+  assert.equal(model.n, 10);
+  for (const k of ['born', 'end', 'past', 'group', 'venue', 'grad', 'tx', 'act', 'capped']) assert.equal(model[k].length, 10, k);
+  for (const k of ['mint', 'sym', 'name']) assert.equal(names[k].length, 10, k);
+  for (const k of ['born', 'last', 'readAt', 'grad', 'img', 'vol', 'pools']) assert.equal(details[k].length, 10, k);
+  // Venues by count: pump-fun first.
+  assert.equal(model.venues[0], 'pump-fun');
+});
+
+test('per-token arrays: birth, newest transaction of the day, the hour after midnight, groups, graduation', () => {
+  // past: its next transaction came at 01:24 on 7 Dec, after the window, so it ends at its newest
+  // minute of the day (06:22:36). grad: the same (02:24 on 7 Dec); its count is the day's 99 + 29.
+  // psdirect: 190 transactions in the first minutes of 7 Dec: it runs to midnight; it counts the 125
+  // of its first minute only.
+  const expect = {
+    unread: { born: 0, end: -1, past: 0, group: 0, tx: 0, capped: 0 },
+    dbc: { born: 87, end: 11479, past: 0, group: 1, tx: 46, capped: 0 },
+    past: { born: 356, end: 3826, past: 0, group: 0, tx: 64, capped: 0 },
+    partial: { born: 600, end: 13879, past: 0, group: 0, tx: 825, capped: 1 },
+    hour: { born: 847, end: 3532, past: 0, group: 0, tx: 29, capped: 0 },
+    grad: { born: 1410, end: 12717, past: 0, group: 0, tx: 128, capped: 1 },
+    quick: { born: 2102, end: 2103, past: 0, group: 0, tx: 3, capped: 0 },
+    direct: { born: 13777, end: 14177, past: 0, group: 2, tx: 302, capped: 0 },
+    psdirect: { born: 14397, end: MIDNIGHT, past: 1, group: 2, tx: 125, capped: 0 },
+    sameSecond: { born: 14394, end: -1, past: 0, group: 0, tx: 0, capped: 0 },
+  };
+  for (const [key, e] of Object.entries(expect)) {
+    const i = at(key);
+    assert.ok(i >= 0, key);
+    assert.deepEqual({ born: model.born[i], end: model.end[i], past: model.past[i], group: model.group[i], tx: model.tx[i], capped: model.capped[i] }, e, key);
+  }
+  // Sorted by birth.
+  assert.deepEqual(model.born, [...model.born].sort((a, b) => a - b));
+  // Graduation in tenths: the canonical PumpSwap pool at 15:11:47.
+  assert.equal(model.grad[at('grad')], 9117);
+  assert.equal(model.grad[at('sameSecond')], 14394);
+  assert.equal(model.grad[at('quick')], -1);
+  assert.equal(model.venues[model.venue[at('direct')]], 'fluxbeam');
+  assert.equal(model.venues[model.venue[at('psdirect')]], 'pumpswap');
+});
+
+test('activity: 5-minute bins from birth, measured transactions only; a span no read covers stays unlit', () => {
+  assert.deepEqual(model.act[at('quick')], [0, 3]);
+  assert.deepEqual(model.act[at('unread')], []);
+  const i = at('partial');
+  const r = fx.reads.find((x) => x.mint === P.partial);
+  assert.equal(r.full, false);
+  const born = details.born[i];
+  const known = new Map();
+  for (const [m, n] of r.prof) {
+    const s0 = r.t + 60 * m;
+    if (s0 >= D1) continue;
+    const b = Math.floor((s0 - born) / BIN_S);
+    known.set(b, (known.get(b) ?? 0) + n);
+  }
+  const pairs = [];
+  for (let k = 0; k < model.act[i].length; k += 2) pairs.push([model.act[i][k], model.act[i][k + 1]]);
+  // Before the oldest signature of its capped read nothing is drawn: no bin there at all.
+  const firstKnown = Math.floor((r.oldest - born) / BIN_S);
+  assert.ok(firstKnown > 0);
+  assert.ok(pairs.every(([b]) => b >= firstKnown));
+  assert.deepEqual(new Map(pairs), known);
+  for (let j = 0; j < model.n; j++) {
+    // Only bins that start before midnight, and the light drawn is the transactions counted.
+    let sum = 0;
+    for (let k = 0; k < model.act[j].length; k += 2) {
+      assert.ok(details.born[j] + model.act[j][k] * BIN_S < D1);
+      sum += model.act[j][k + 1];
+    }
+    assert.equal(sum, model.tx[j], `token ${j}`);
+  }
+  assert.equal(model.stats.partialActivity, undefined);
+  assert.equal(model.stats.capped, 2);
+  // grad: its curve's read stopped at 07:07:39; the span from 02:21:01 has only what was measured (none),
+  // and its PumpSwap pool adds its own counts.
+  const g = at('grad');
+  const curve = fx.reads.find((x) => x.mint === P.grad && x.dex === 'pump-fun');
+  const own = new Map();
+  for (const [m, n] of curve.prof) {
+    const s0 = curve.t + 60 * m;
+    if (s0 < D1) own.set(Math.floor((s0 - details.born[g]) / BIN_S), (own.get(Math.floor((s0 - details.born[g]) / BIN_S)) ?? 0) + n);
+  }
+  const gp = new Map();
+  for (let k = 0; k < model.act[g].length; k += 2) gp.set(model.act[g][k], model.act[g][k + 1]);
+  const unknownTo = Math.floor((curve.oldest - details.born[g]) / BIN_S);
+  assert.ok(unknownTo > 0);
+  for (let b = 0; b < unknownTo; b++) assert.equal(gp.get(b), own.get(b), `grad bin ${b}`);
+});
+
+test('stats: counts, medians and quiet shares from the read tokens', () => {
+  const s = model.stats;
+  assert.equal(s.born, 10);
+  assert.equal(s.read, 8);
+  assert.equal(s.pumpfun, 7);
+  assert.equal(s.graduated, 2);
+  assert.equal(s.pastMidnight, 1);
+  assert.equal(s.pastWindowMin, 60);
+  // A token past midnight did not go quiet within the day (psdirect, born 18 s before midnight).
+  assert.equal(s.quiet10, 1);
+  assert.equal(s.quiet60, 2);
+  // Lives in s (to the trail's end): 5, 18, 2399, 16108, 20820, 67845, 68351, 79672
+  // -> (16108 + 20820) / 2 / 60.
+  assert.equal(s.medianMin, 307.7);
+  assert.deepEqual(s.byGroup, {
+    pump: { born: 7, read: 5, medianMin: 347, quiet60: 1, pastMidnight: 0, graduated: 2 },
+    launchpad: { born: 1, read: 1, medianMin: 1139.2, quiet60: 0, pastMidnight: 0 },
+    direct: { born: 2, read: 2, medianMin: 20.1, quiet60: 1, pastMidnight: 1 },
+  });
+  assert.deepEqual(s.leftOut, { listed: 1, migration: 1, older: 1 });
+  // Ranked on the count before midnight; capped: the count is a floor.
+  assert.deepEqual(s.busiest.map((b) => [b.tx, b.capped]), [[825, 1], [302, 0], [128, 1], [125, 0], [64, 0], [46, 0], [29, 0], [3, 0]]);
+  assert.deepEqual(s.busiest[0], { index: at('partial'), sym: names.sym[at('partial')], tx: 825, end: 13879, past: 0, capped: 1 });
+});
+
+test('survival on a complete day: age a is observed when birth + a is at or before midnight', () => {
+  const s = model.stats.survival;
+  assert.deepEqual(s.t, SURVIVAL_T);
+  // direct (22:57:45) is observed up to 1 h; psdirect (23:59:42) at no age.
+  assert.deepEqual(s.all.observed, [7, 7, 7, 7, 7, 6, 6, 6]);
+  assert.deepEqual(s.all.trading, [6, 6, 6, 6, 5, 5, 5, 3]);
+  assert.deepEqual(s.all.share, [0.8571, 0.8571, 0.8571, 0.8571, 0.7143, 0.8333, 0.8333, 0.5]);
+  assert.deepEqual(s.pump.observed, [5, 5, 5, 5, 5, 5, 5, 5]);
+  assert.deepEqual(s.pump.trading, [4, 4, 4, 4, 4, 4, 4, 2]);
+  assert.deepEqual(s.launchpad.trading, [1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(s.direct.observed, [1, 1, 1, 1, 1, 0, 0, 0]);
+  assert.deepEqual(s.direct.trading, [1, 1, 1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(s.direct.share, [1, 1, 1, 1, 0, null, null, null]);
+});
+
+test('survival on a day in progress: observed up to the token read; a settled token at every age of the day', () => {
+  const hour = built.tokens.find((x) => x.mint === P.hour); // born 01:24:44, newest 05:53:12
+  const quick = built.tokens.find((x) => x.mint === P.quick); // born 03:30:16, newest 03:30:21
+  const r = (mint, at) => fx.reads.filter((x) => x.mint === mint).map((x) => ({ ...x, at }));
+  // Read at 07:00: hour is observed to 5.5 h, quick too, unless settled.
+  const at7 = D0 + 7 * 3600;
+  const reads7 = new Map([...r(P.hour, at7), ...r(P.quick, at7)].map((x) => [x.pool, x]));
+  const open = buildDay({ day: '2026-12-06', tokens: [hour, quick], reads: reads7, nowS: at7 }).model.stats.survival.all;
+  assert.deepEqual(open.observed, [2, 2, 2, 2, 2, 2, 1, 0]);
+  const settled = new Map([[P.quick, { at: at7, settled: true }], [P.hour, { at: at7, settled: false }]]);
+  const s = buildDay({ day: '2026-12-06', tokens: [hour, quick], reads: reads7, nowS: at7, tokenReads: settled }).model.stats.survival.all;
+  // quick, settled: every age up to midnight; hour, not settled: up to its read at 07:00 (4 h).
+  assert.deepEqual(s.observed, [2, 2, 2, 2, 2, 2, 2, 1]);
+  assert.deepEqual(s.trading, [1, 1, 1, 1, 1, 1, 1, 0]);
+});
+
+test('a token is observed up to its earliest pool read; a pool not read yet counts from its creation', () => {
+  const t = built.tokens.find((x) => x.mint === P.grad);
+  const f = tokenFacts(t, reads, D1);
+  assert.equal(f.readAt, Math.min(...t.pools.map((p) => reads.get(p.pool).at)));
+  const swap = t.pools.find((p) => p.dex === 'pumpswap');
+  const partReads = new Map(reads);
+  partReads.delete(swap.pool);
+  assert.equal(tokenFacts(t, partReads, D1).readAt, swap.t);
+  assert.equal(tokenFacts(t, new Map(), D1).readAt, null);
+});
+
+test('tokenPayload: the API view of one token', () => {
+  const i = at('grad');
+  const p = tokenPayload({ model, names, details, index: i });
+  const pf = fx.rows.find((r) => r.mint === P.grad && r.dex === 'pump-fun');
+  const ps = fx.rows.find((r) => r.mint === P.grad && r.dex === 'pumpswap');
+  assert.equal(p.day, '2026-12-06');
+  assert.equal(p.mint, P.grad);
+  assert.equal(p.group, 'pump');
+  assert.equal(p.venue, 'pump-fun');
+  assert.equal(p.born, new Date(pf.t * 1000).toISOString().replace('.000Z', 'Z'));
+  assert.equal(p.graduatedAt, new Date(ps.t * 1000).toISOString().replace('.000Z', 'Z'));
+  assert.equal(p.pastMidnight, false);
+  assert.equal(p.tx, 128);
+  // Its curve's read stopped early: the count is a floor.
+  assert.equal(p.capped, true);
+  assert.equal(tokenPayload({ model, names, details, index: at('quick') }).capped, false);
+  // A model from before the capped array says nothing.
+  assert.equal(tokenPayload({ model: { ...model, capped: undefined }, names, details, index: i }).capped, null);
+  // The newest transaction of the day, not the one at 02:24 on 7 Dec.
+  assert.equal(p.lastTx, '2026-12-06T21:11:46Z');
+  assert.equal(p.pools.length, 2);
+  assert.deepEqual(Object.keys(p.pools[0]), ['address', 'dex', 'createdAt', 'lastTx', 'full', 'firstDayVolumeUsd']);
+  assert.equal(p.pools[0].full, false);
+  // GeckoTerminal: the pool that traded last that day (the PumpSwap pool, here; the curve's next
+  // transaction came on 7 Dec).
+  assert.equal(p.links.geckoterminal, `https://www.geckoterminal.com/solana/pools/${ps.pool}`);
+  assert.equal(p.links.solscan, `https://solscan.io/token/${P.grad}`);
+  const u = tokenPayload({ model, names, details, index: at('unread') });
+  assert.equal(u.lastTx, null);
+  assert.equal(u.pools[0].full, null);
+});
+
+test('volume: first-day reads only, summed by token and venue', () => {
+  const pool = fx.rows.find((r) => r.mint === P.direct).pool;
+  const late = fx.rows.find((r) => r.mint === P.dbc).pool;
+  const volume = new Map([
+    [pool, { pool, usd: 1000.4, firstDay: true }],
+    [late, { pool: late, usd: 50, firstDay: false }],
+  ]);
+  const v = buildDay({ day: '2026-12-06', tokens: built.tokens, reads, volume, nowS: NOW }).model.stats.volume;
+  // 12 pools: two each for the graduated tokens.
+  assert.deepEqual(v, { pools: 12, firstDay: 1, usd: 1000, byVenue: { fluxbeam: { usd: 1000, tokens: 1 } } });
+});
+
+test('an empty day', () => {
+  const e = buildDay({ day: '2026-12-08', tokens: built.tokens, reads, nowS: NOW });
+  assert.equal(e.model.n, 0);
+  assert.equal(e.model.stats.medianMin, null);
+  assert.deepEqual(e.model.stats.survival.all.share, SURVIVAL_T.map(() => null));
+  assert.equal(e.model.stats.leftOut, undefined);
+  assert.throws(() => buildDay({ day: 'nope', tokens: [], reads, nowS: NOW }), /bad day/);
+});
+
+test('sky: a fixed place from the FNV-1a hash of the mint; order: area-uniform rank by transactions', () => {
+  // FNV-1a 32-bit reference values.
+  assert.equal(fnv1a32(''), 0x811c9dc5);
+  assert.equal(fnv1a32('a'), 0xe40c292c);
+  assert.equal(fnv1a32('foobar'), 0xbf9cf968);
+  assert.equal(skyOf('a'), Math.round(1000 * Math.sqrt(0xe40c292c / 2 ** 32)));
+  assert.deepEqual(model.sky, names.mint.map(skyOf));
+  for (const v of [...model.sky, ...model.order]) assert.ok(Number.isInteger(v) && v >= 0 && v <= 1000);
+  // Fewest transactions at the centre, ties by Coingecko volume, then by mint.
+  assert.deepEqual(orderOf([5, 1, 1, 9], [0, 20, 10, 0], ['d', 'c', 'b', 'a']), [Math.round(1000 * Math.sqrt(2 / 3)), Math.round(1000 * Math.sqrt(1 / 3)), 0, 1000]);
+  assert.deepEqual(orderOf([1, 1], [0, 0], ['b', 'a']), [1000, 0]);
+  assert.deepEqual(orderOf([7], [0], ['a']), [0]);
+  // The busiest token of the day is at the rim.
+  const busiest = model.tx.indexOf(Math.max(...model.tx));
+  assert.equal(model.order[busiest], 1000);
+});
+
+test('unknown spans are never filled: a capped read draws only the minutes it measured', () => {
+  const t = D0 + 20 * 3600; // 20:00
+  const { tokens } = buildTokens([{ pool: 'Q', mint: 'N', dex: 'pump-fun', t, quote: SOL, sym: 'N', name: 'N', img: null, cgId: null }], { day: '2026-12-06' });
+  const minute = (s) => Math.floor((s - t) / 60);
+  // The day-end read at 01:00: five pages, all from the hour after midnight (00:30 to 01:00).
+  const late = {
+    pool: 'Q', mint: 'N', dex: 'pump-fun', t, at: D1 + 3600, n: 5000, ok: 5000, full: false, limit: 1000, last: D1 + 3599, oldest: D1 + 1800,
+    prof: [[minute(D1 + 1800), 2500], [minute(D1 + 3599), 2500]], v: 2, pages: 5, from: D1 + 1800, newest: 'z', newestT: D1 + 3599,
+    dayEnd: D1, inLast: null, win: 5000, winBurn: 0, winOpen: [],
+  };
+  const a = buildDay({ day: '2026-12-06', tokens, reads: new Map([['Q', late]]), nowS: D1 + 7200, complete: true }).model;
+  assert.deepEqual(a.act[0], []);
+  assert.equal(a.tx[0], 0);
+  assert.equal(a.capped[0], 1);
+  assert.equal(a.past[0], 1);
+  assert.equal(a.end[0], MIDNIGHT);
+  assert.equal(a.stats.capped, 1);
+  // One in-day minute measured (23:59, 7 transactions): that bin alone is lit; the four hours from the
+  // birth up to it, which no read covers, are not drawn at all.
+  const reached = { ...late, oldest: D1 - 60, from: D1 - 60, inLast: D1 - 60, prof: [[minute(D1 - 60), 7], ...late.prof] };
+  const b = buildDay({ day: '2026-12-06', tokens, reads: new Map([['Q', reached]]), nowS: D1 + 7200, complete: true }).model;
+  assert.equal(b.tx[0], 7);
+  assert.deepEqual(b.act[0], [Math.floor((D1 - 60 - t) / BIN_S), 7]);
+  assert.equal(b.capped[0], 1);
+  assert.equal(b.stats.partialActivity, undefined);
+});
+
+test('the hour after midnight is fixed: a transaction at 00:59:59 counts, one at 01:00:00 does not', () => {
+  const t = D0 + 23 * 3600;
+  const { tokens } = buildTokens([{ pool: 'Q', mint: 'N', dex: 'pumpswap', t, quote: SOL, sym: 'N', name: 'N', img: null, cgId: null }], { day: '2026-12-06', canonical: new Map([['Q', false]]), mintAge: new Map([['N', { t, via: 'signatures' }]]) });
+  const read = (s) => {
+    const sigs = [{ signature: 'w', blockTime: s, err: null }, { signature: 'd', blockTime: t + 30, err: null }];
+    return summarise({ pool: 'Q', mint: 'N', dex: 'pumpswap', t }, sigs, { at: D1 + 3600, dayEnd: D1, born: t });
+  };
+  const inside = buildDay({ day: '2026-12-06', tokens, reads: new Map([['Q', read(D1 + 3599)]]), nowS: D1 + 3600, complete: true }).model;
+  assert.equal(inside.past[0], 1);
+  assert.equal(inside.end[0], MIDNIGHT);
+  assert.equal(inside.stats.pastWindowMin, 60);
+  const after = buildDay({ day: '2026-12-06', tokens, reads: new Map([['Q', read(D1 + 3600)]]), nowS: D1 + 3600, complete: true }).model;
+  assert.equal(after.past[0], 0);
+  assert.equal(after.end[0], Math.floor((t + 30 - D0) / 6));
+  assert.equal(after.stats.quiet10, 1);
+});

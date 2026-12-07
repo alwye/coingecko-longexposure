@@ -1,0 +1,258 @@
+# Long Exposure
+
+Every token born on Solana in one UTC day, drawn as one long-exposure photograph. Each token is a line of light around a 24-hour circle, from its first pool to its last transaction of the day, brighter where it traded more. Births come from the Coingecko API; every pool's transactions are read on Solana. [Data by Coingecko API](https://www.coingecko.com/en/api)
+
+Live: not deployed yet.
+
+![The poster of 6 December 2026](docs/poster-2026-12-06.jpg)
+
+The poster of 6 December 2026 as the server draws it (2400 x 3000 at `/img/2026-12-06.png`; full size in `replay/2026-12-06.poster.png`). Five of the busiest tokens are named. A count with a + is a floor.
+
+## What 6 December 2026 shows
+
+From `/api/day/2026-12-06` in the replay (built 7 Dec 2026 11:56 UTC):
+
+- **40,764 tokens were born on Solana** (their first pool was created that UTC day): 35,725 on pump.fun (88%), 2,354 on other launchpads, 2,685 in a pool made directly.
+- **Half went quiet within 15 minutes**: the median time from a token's first pool to its last transaction of the day. 13,863 went quiet within 10 minutes, 30,881 (76%) within an hour.
+- **2,012 (4.9%) had a transaction in the hour after midnight**, 00:00 to 01:00 UTC on 7 December. Their lines run to the top of the circle.
+- 51% of the tokens had a transaction 15 minutes or more after their birth, 24% an hour or more after, 10% 8 hours or more after (among tokens observed that long).
+- 570 moved from pump.fun to PumpSwap before midnight.
+- 21,213,701 transactions were measured in the day. The busiest tokens: Blip 1,205,222+, LAURA 1,118,486+, Pinu 941,433+, クマ 650,993+, Cockroach 637,254+.
+- Left out: 41 listed coins, 44 pump.fun moves of older tokens and 65 older tokens with a new pool.
+
+![The develop, half way](docs/develop.jpg)
+
+The time-lapse half way through 6 December: the hand at 12:30 UTC, each live token a bright head, the counters under the circle.
+
+![The landing beat](docs/landing-beat.jpg)
+
+When the hand lands, only the 2,012 tokens with a transaction in the hour after midnight stay lit, for about two seconds. Then the whole photograph comes back with "Half went quiet within 15 minutes."
+
+## Run it
+
+Needs Node 22.4 or later (tested on 22.23.5 and 26.11.1). There are no npm dependencies and no build step, so there is nothing to install.
+
+### Replay: no key, no network
+
+```sh
+git clone https://github.com/alwye/coingecko-longexposure.git
+cd coingecko-longexposure
+npm run replay
+```
+
+Open http://127.0.0.1:3000 (for another port: `PORT=3001 npm run replay`). The server prints:
+
+```
+... info Long Exposure on http://127.0.0.1:3000 (replay). replay of .../coingecko-longexposure/replay (bundle): 2026-12-06. No network.
+```
+
+It serves the recorded days in `replay/`: 6 December 2026 as `2026-12-06.json.gz` (day model, names and token details, 4.9 MB) with its poster and share card. The page says "Recorded data". It works as live does: the time-lapse, hover, search, Sort the sky, token cards and pages, the findings, the poster and the token images, which a worker thread draws on demand. `/today` leads back to the recorded day.
+
+Before any other module loads, the replay server blocks its own network: fetch, sockets, DNS (except localhost), UDP, child processes, and worker threads, which start with the same block. `/healthz` counts any attempt under `blocked`. Replay reads no env file and needs no key. The browser still asks Coingecko's image hosts for token logos when it is online; offline, the card shows no logo.
+
+### Live
+
+Needs a Coingecko API key on a paid plan (the Pro API: `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`). The three endpoints it calls are on every paid plan, Basic included (Coingecko's endpoint overview, 7 Dec 2026). What decides the plan is volume: about 4,000 calls a day, about 124,000 in a 31-day month (see [How Coingecko API is used](#how-coingecko-api-is-used)). We run it on the Analyst plan, which has 500,000 credits a month. Check your plan's monthly credits at https://www.coingecko.com/en/api/pricing.
+
+```sh
+cp .env.example .env    # then put your key after COINGECKO_API_KEY= in .env
+npm start               # http://127.0.0.1:3000
+```
+
+Without a key, `npm start` stops with `COINGECKO_API_KEY is not set. Copy .env.example to .env and add your key, or run npm run replay.` The key is read from `.env` (or the file `ENV_FILE` names), sent only in the `x-cg-pro-api-key` header with redirects refused, kept out of logs and never sent to the browser.
+
+**A cold start.** In an empty data folder (`DATA_DIR`, default `data/` in this folder) the server reads `new_pools` back to 00:00 UTC yesterday, one page at a time. That is 24 to 48 hours of pools at about 93 pages an hour, so about 2,200 to 4,500 calls, depending on the hour (6 Dec 00:00 to 7 Dec 03:55 UTC took 2,604 pages). Then it reads every pool of yesterday's and today's tokens on Solana. Yesterday is finished, with its poster, once each of its tokens has been read. Until the data folder has a finished day of its own, `/` shows the recorded 6 December from `replay/`. `/today` shows today so far, rebuilt every 2 minutes.
+
+**Every day after.** About 4,000 Coingecko calls a day. `CG_DAILY_CAP` (default 6,000) stops Coingecko calls for the rest of the UTC day; the Solana reads go on. At the cap, a 31-day month costs at most 186,000 credits. The server counts every HTTP attempt, errors and retries included, in `usage.json` and on `/healthz`. Coingecko's docs say only successful calls (HTTP 200) use credits, so the count is on the safe side.
+
+**Solana.** By default the server reads two public endpoints: `https://solana-rpc.publicnode.com` at 6 requests a second and `https://api.mainnet-beta.solana.com` at 1.5 (`SOLANA_RPC_URLS`, `SOLANA_RPC_RATES`). Public endpoints throttle and may block heavy use, and a day of reads is about 170,000 calls (see [How Solana is used](#how-solana-is-used)). To read only publicnode, or a keyed RPC, set `SOLANA_RPC_URLS`, for example `SOLANA_RPC_URLS=https://solana-rpc.publicnode.com`. A user and password in a URL go into an Authorization header, and the user, password, path and query values of every RPC URL are kept out of logs and `/healthz`.
+
+`npm run snapshot -- data` writes the finished days of a data folder into `replay/`, gzipped, with their posters (at most 20 MB in all). `npm run replay -- data` serves a data folder's days as recorded, without the tracker.
+
+### Docker
+
+Build from this folder: the Dockerfile stops a build whose context is another folder, or that lets an env file or `data/` in.
+
+```sh
+docker build -t longexposure .
+docker run -p 3000:3000 longexposure node src/server.js --replay           # replay: no key, no volume
+read -rs COINGECKO_API_KEY && export COINGECKO_API_KEY                      # live: paste the key; nothing is shown
+docker run -e COINGECKO_API_KEY -p 3000:3000 -v longexposure-data:/data longexposure
+```
+
+The image is `node:22-alpine` with `HOST=0.0.0.0`, `PORT=3000` and `DATA_DIR=/data`. The entrypoint gives `/data` to the `node` user and runs the server as `node`.
+
+### Fly.io
+
+`fly.toml` runs one machine that never stops (`shared-cpu-2x`, 2 GB, for the poster render), with a 5 GB volume at `/data` (a day takes about 70 to 100 MB) and a health check on `/livez`. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
+
+```sh
+fly apps create <name>
+read -rs KEY && printf 'COINGECKO_API_KEY=%s\n' "$KEY" | fly secrets import && unset KEY
+fly deploy
+```
+
+`fly secrets import` reads the key from stdin, so it stays off the screen and out of the shell history. A hosted live server also serves the recorded days in `replay/` that its data folder does not have, read only and labelled "Recorded data", so 6 December stays up next to the days it records itself. `/healthz` answers 503 when births were not polled in the last 10 minutes; it is for monitoring, not for Fly's check.
+
+## How Coingecko API is used
+
+Only the server calls the API, on its onchain endpoints for Solana. Calls run at most 3 at a time, 250 ms apart (240 a minute at most), and are retried twice after HTTP 429, a 5xx or a network error.
+
+| Endpoint | Parameters | What for | Calls a day |
+| --- | --- | --- | --- |
+| `GET /onchain/networks/solana/new_pools` | `include=base_token,dex`, `page=N` | Births. Every new Solana pool, newest first, 20 a page, with its base token (mint, ticker, name, image, `coingecko_coin_id`), DEX, creation time and 24 h volume. Polled every 3 minutes from page 1 until a page holds only stored pools (at most 40 pages a poll). On start, and after a gap, paged back one page at a time to the stored rows, within the 48 hours the API keeps. | About 2,900. Computed: 6 Dec 2026 had 44,036 new Solana pools, 480 polls a day. |
+| `GET /onchain/networks/solana/pools/multi/{addresses}` | up to 50 pool addresses | First-day volume. Each pool of a born token is read once when it is 24 hours old: `volume_usd.h24` and `transactions.h24`. Shown in the token card and as first-day volume by launchpad. | About 1,050. Computed: 43,831 pools of 6 Dec's tokens, 50 a call, every 5 minutes. |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | `include_inactive_source=true`, `page=1` | The age of a token whose first pool is an ordinary pool and whose mint is too busy to page back to its first signature: a pool created before the day makes it an older token. | 41 for 6 Dec's tokens (measured). |
+
+What the data does: a token's first pool in `new_pools` is its birth, its time and its place on the circle. The DEX of that pool sets its colour. `coingecko_coin_id` marks a listed coin, which is left out. The ticker, name and image go on the hover label, the card, the poster labels and the token image. The 24 h volume breaks ties in Sort the sky.
+
+## How Solana is used
+
+Plain JSON-RPC, no SDK: `src/solana.js` has base58, program-derived addresses (with the ed25519 curve check) and the PumpSwap pool decoder.
+
+| Method | Parameters | What for |
+| --- | --- | --- |
+| `getSignaturesForAddress` on each pool | `limit: 1000`, `commitment: confirmed`; `before` to page back | Every pool of every token. Successful signatures (`err` null) give the last transaction, the count per minute and the activity that sets brightness. A read pages back until it meets the previous read's newest signature, reaches the pool's creation (a short page), or has read 5 pages; past that the pool is capped and its token's counts show a +. Every read of a pool is kept, and the reads are merged per minute. |
+| `getSignaturesForAddress` on a mint | the same, at most 3 pages | Whether a token whose first pool is not a launchpad curve is older than the day: a signature from before that pool's UTC day says so. |
+| `getMultipleAccounts` | `encoding: base64`, `dataSlice: {offset: 0, length: 211}`, up to 100 accounts a call (10 on publicnode, which refuses more) | Each new PumpSwap pool (program `pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA`), once. After the 8-byte discriminator the decoder reads the creator (byte 11) and the base mint (byte 43). A pool whose creator is pump.fun's `pool-authority` address for its mint (seeds `pool-authority` and the mint under `6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P`) is pump.fun's own migration pool. As a token's first pool, it means an older token moved, and the token is left out. After a pump.fun curve, it is that token's move to PumpSwap. |
+| `getTransaction` | `encoding: json`, `maxSupportedTransactionVersion: 1`, `commitment: confirmed` | The burn check. A signature 23.5 to 25.5 hours after a token's birth that would count for the hour after midnight is read in full; if it calls `MAyhSmzXzV1pTf7LsNkrNwkWKTo4ougAJ1PPg47MD4e`, top level or inner, it counts nowhere. Version 1 is needed: some of these transactions are version 1, which a request for version 0 rejects. At most 10 checks a token read. |
+
+**When.** Each token is read 20 minutes, 2 hours and 8 hours after its birth, until it is settled: its newest transaction is more than 2 hours older than the read. At 01:00 UTC the next day every token of the day, settled or not, gets one more read, which sees the hour after midnight. The day is finished when those reads are done (12 hours after midnight at the latest). A new pool of a known token, such as its PumpSwap pool, is read with the token. When the queue is behind: checks first, then the day-end reads, then the 20-minute reads, then the rest, newest births first.
+
+**Rates.** Each URL in `SOLANA_RPC_URLS` is a lane with its own rate (`SOLANA_RPC_RATES`, requests a second) and up to that many calls in flight. On HTTP 429 the lane pauses 3 seconds and the call goes back in the queue, at most 4 tries in all; a 5xx or a network error is tried again the same way after 1 second.
+
+**Load**, computed from 6 Dec's reads with this schedule: about 145,000 token reads and 160,000 `getSignaturesForAddress` calls on pools, about 10,000 on mints, about 300 `getMultipleAccounts` (3,175 new PumpSwap pools, 10 a call) and about 800 `getTransaction` (the 6 Dec re-read of the hour after midnight made 776 checks, and 389 of them were the burn). That is about 2 calls a second on average. The day-end reads, about 44,000 calls due at 01:00 UTC, take about an hour and a half at the default 7.5 requests a second.
+
+## How the photograph is made
+
+Each token is one line:
+
+- **Angle**: time of day, UTC. 00:00 at the top, clockwise, one turn a day.
+- **Line**: from the token's birth (its first pool's creation) to its last successful transaction before midnight UTC. A token with a transaction in the hour after midnight runs to the top. A token that traded once still draws a short dash.
+- **Distance from the centre**: a fixed place for each token, from a hash of its mint (FNV-1a), spread evenly over the disc's area, as stars keep their places in a night sky. The place carries no meaning; it keeps the lines apart.
+- **Brightness**: the token's transactions in each five minutes from its birth, spread over those minutes, with a five-minute afterglow: brightness = 0.1 + min(rate, 45 a minute)^1.3. A quiet stretch keeps the floor, 0.1, and shows as a faint thread.
+- **Colour**: pump.fun curve amber (`#ff9f55`), after the move to PumpSwap blue (`#a9c8ff`), other launchpads pale gold (`#ffd08a`), a pool made directly white (`#eef0ff`), on a night sky from `#05080f` to `#0b1426`.
+- **Sort the sky**: every line moves, over 2.2 seconds, to a distance set by its rank in transactions of the day (ties by Coingecko volume, then by mint): the quietest gather in the centre and the busiest form the rim. The light keeps the day's one exposure.
+
+![A token's card on a phone](docs/phone-token.jpg)
+
+A token's card on a phone: ARK, born 05:16 UTC, last transaction 05:23 UTC, 89 transactions. The day is dimmed and the token's line is lit, with a ring at its last transaction.
+
+**Film.** The light adds up as it does on film. Every line goes into a float film in linear RGB: a half-float framebuffer with additive blending in WebGL2, a `Float32Array` on the server. Then the whole frame is developed once: a soft blur; bloom (0.14 of a 5 px blur plus 0.05 of a 28 px blur, at poster scale); one exposure for the frame, 2.0 over the 99.9th percentile of lit pixels; a tone map, 1 − exp(−E·Y) on luminance, that keeps each colour's hue; highlights above 0.75 blended 60% toward white; a vignette and grain. Every constant is in `public/style.js`, which the browser and the server both import, so the page and the poster match.
+
+**The time-lapse.** On load a clock hand sweeps 00:00 to 24:00 in 20 seconds. Each frame adds the new piece of every line alive at that moment, at its brightness then; the film never clears, so the picture develops as a long exposure does. The exposure is measured on the whole day first, so the time-lapse develops at the final brightness. Each live line has a head that flares at its birth and fades after its last transaction. Under the circle, the counters give the tokens born so far and those yet to go quiet.
+
+**The landing beat.** When the hand lands on a finished day, the photograph holds for 0.9 seconds. Then every line but those of the tokens with a transaction in the hour after midnight dims to 4% of its light for 1.8 seconds, while the line under the circle says how many. Then the whole photograph comes back with the median. "Save time-lapse" records the same develop and beat as a 1080 x 1350 video (MP4 where the browser can, else WebM), with the date, the numbers and the attribution in every frame.
+
+Without WebGL2 and float render targets the page draws with Canvas2D (`?renderer=2d` forces it). With reduced motion, or `?still`, it opens on the finished photograph.
+
+**Server images.** The server draws the poster (2400 x 3000), the share card (1200 x 630) and a card for each token (1200 x 630: the day dimmed, the token lit) with the same film, in worker threads. The 6 Dec poster takes 2.8 seconds on an Apple M4 Pro. Text comes from glyph atlases of Newsreader and Hanken Grotesk, made once with headless Chrome (`scripts/make-atlas.mjs`), so the server needs no browser and no image library. PNGs are encoded with `node:zlib`. Every image carries "Data by Coingecko API".
+
+## What is left out
+
+- **Listed coins.** A token with a `coingecko_coin_id` on any of its pools has a Coingecko coin page, so it was not born that day (41 on 6 Dec).
+- **pump.fun's moves of older tokens.** A token whose first pool in the data is pump.fun's own PumpSwap pool was born before the day (44).
+- **Older tokens with a new pool.** A token whose first pool is an ordinary pool, and whose mint has a signature from before that pool's UTC day (65).
+- **SOL, USDC and USDT** as the base token of a pool.
+- **Failed transactions.** Only signatures with no error count.
+- **The 24-hour burn.** About a day after their birth, many tokens get one transaction from the program `MAyhSmzXzV1pTf7LsNkrNwkWKTo4ougAJ1PPg47MD4e`. It burns one holder's balance of several tokens at once; it is not trading. In the first build of 6 December, 4,360 of the tokens then counted as active after midnight had this burn as their newest signature, 24 to 25 hours after their birth. Counted, it would say that thousands of tokens were still active a day later. So a signature 23.5 to 25.5 hours after a token's birth that would count for the hour after midnight is read with `getTransaction`, and if it calls that program it counts nowhere: not as activity, not in the counts, not in the hour after midnight.
+
+The hour after midnight is a fixed window, 00:00 to 01:00 UTC, for every token. An open-ended "after midnight" depended on when each token's read came up in the queue.
+
+## Known limits
+
+- **Counts with a + are floors.** A read stops at its page limit. When a read of one of a token's pools stops before it reaches the previous read or the pool's creation, the stretch before the oldest signature it reached is not known: it adds no light (the line stays at the floor there, nothing is guessed) and the token's counts show a +, on the page, in search and in the images. Live, a read pages back at most 5 pages of 1,000 signatures, so a pool with more than 5,000 transactions between two reads is capped.
+- **6 December 2026 was read before this server ran.** Each pool was read once after the day, from 7 Dec about 04:00 UTC, with the newest 100 signatures for pools that had under $2,000 of 24 h volume when `new_pools` listed them, and 1,000 for the rest. Pools whose read stopped after midnight were read again into the day. Then the unread stretch of 347 capped pools of that day was read again back to each pool's creation, at most 300 pages of 1,000 signatures: the 300 pools with the most unread activity, and 47 more of tokens that could be among the busiest. 330 reached their creation. 17 pools of 10 very busy tokens (Blip, LAURA, Pinu, クマ, Cockroach, Clavicular, TEST, APE, ECSTASY and Singularity) stopped at 300 pages and keep their +. In all, 15,692 of the 40,764 tokens (38%) still have a + (median count 84): most were small pools read once with 100 signatures. Their lines are darker than the day was where their reads did not reach. Births, last transactions and the hour after midnight come from each pool's newest signatures, which every read has, so the headline numbers do not depend on these floors.
+- **6 December times** come from per-minute counts, so a last transaction can show up to 59 seconds early. The day has no first-day volume: its pools were more than a day old before this server ran.
+- **The first day after a cold start** is read after the fact, once per pool, back at most 5,000 signatures from the time of the read. A pool with more transactions than that since the day ended is not read back into the day: its token shows no transaction of the day (0+). Run the server through a whole day for a full record.
+- **Graduation.** Only pump.fun's move to PumpSwap is claimed. Other launchpads' moves are not checked on chain. "Moved to PumpSwap" counts moves before midnight; a later move shows as "after midnight".
+- **Births.** A pool that `new_pools` did not list is missing. Births the server could not read within the API's 48 hours are lost, and the day says so on its page, poster and share card ("Births from HH:MM to HH:MM UTC were not read"). 6 December has no such gap.
+- A token not read by the time its day is finished counts as born, not read, and draws no line; the page says how many. Every token of 6 December was read.
+- Times are UTC. A day is finished after its reads at 01:00 UTC the next day.
+
+## Data API
+
+Every route answers GET and HEAD. Against a local server:
+
+```sh
+curl -s http://127.0.0.1:3000/api/days
+curl -s http://127.0.0.1:3000/api/day/2026-12-06 -o day.json
+curl -s http://127.0.0.1:3000/api/day/2026-12-06/names -o names.json
+curl -s 'http://127.0.0.1:3000/api/find?q=bobby'
+curl -s http://127.0.0.1:3000/api/token/8ERK51D5QQV8zsUSsmLB7KuHwV8Q6Ahptw3SiHx6pump
+curl -s -o poster.png http://127.0.0.1:3000/img/2026-12-06.png
+```
+
+- `/api/days`: `{days: [{day, complete, born, asOf}]}`, newest first.
+- `/api/day/YYYY-MM-DD`: the day model, 565 KB gzipped for 6 December. Parallel arrays, one entry per token sorted by birth: `born` and `end` (tenths of a minute from 00:00 UTC, 0 to 14400; `end` is -1 for a token not read), `past` (1: a transaction in the hour after midnight), `group`, `venue`, `grad` (the move to PumpSwap, -1 for none), `tx`, `capped` (1: the count is a floor), `act` (transactions in 5-minute bins from birth, as `[bin, count, bin, count, ...]`), `sky` and `order` (the place in the sky and in the sorted sky, 0 to 1000). Then `stats`: `born`, `read`, `pumpfun`, `graduated`, `pastMidnight`, `pastWindowMin`, `quiet10`, `quiet60`, `medianMin`, `capped`, `byGroup`, `survival`, `busiest`, `volume`, `leftOut`, and `birthGaps` when births were not read.
+- `/api/day/YYYY-MM-DD/names`: `mint`, `sym` and `name`, parallel to the day's arrays.
+- `/api/today`: today's model so far (live only).
+- `/api/token/<mint>`: one token: `day`, `index`, `mint`, `sym`, `name`, `img`, `group`, `venue`, `born`, `lastTx`, `readAt`, `pastMidnight`, `graduatedAt`, `tx`, `capped`, `firstDayVolumeUsd`, `pools` and links to GeckoTerminal and Solscan.
+- `/api/find?q=`: up to 10 tokens by exact mint, ticker, or ticker or name prefix, over every stored day.
+- Images: `/img/YYYY-MM-DD.png` (poster), `/img/YYYY-MM-DD-og.png` (share card), `/img/t/<mint>.png` (token card). Add `?download=1` to save one under a plain name.
+- Pages: `/`, `/d/YYYY-MM-DD`, `/t/<mint>`, `/today` and `/about`. Day and token pages carry `og:` and X card tags, so a shared link shows the share card or the token card.
+- `/healthz` (calls and credits per endpoint, RPC lanes with their 429 counts, the last poll, the read backlog by class, the days) and `/livez`.
+
+Every JSON body starts with `attribution` ("Data by Coingecko API"), `attributionUrl` (https://www.coingecko.com/en/api) and `mode` (`live` or `replay`). Day files carry an ETag and are gzipped when the client accepts it. Show the attribution wherever you show this data.
+
+## Tests
+
+`npm test` runs 230 tests with `node:test`, with no dependencies and no outbound calls. All 230 pass on Node 22.23.5 and 26.11.1 (7 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
+
+## Settings
+
+All optional, except the key for a live run. Variables already set in the environment win over the env file. `.env.example` lists them all.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `ENV_FILE` | `.env` | The env file a live run reads (set it in the environment). Replay reads none. |
+| `COINGECKO_API_KEY` | none | Coingecko API key, paid plan. A live run stops without it. |
+| `CG_BASE_URL` | `https://pro-api.coingecko.com/api/v3` | Coingecko API base URL |
+| `CG_DAILY_CAP` | `6000` | Coingecko calls a UTC day, errors and retries included. Past it, calls stop until the next UTC day. |
+| `SOLANA_RPC_URLS` | `https://solana-rpc.publicnode.com,https://api.mainnet-beta.solana.com` | Solana JSON-RPC URLs, comma-separated; each is a lane |
+| `SOLANA_RPC_RATES` | `6,1.5` | Requests a second for each URL, in the same order (a missing rate takes the last one) |
+| `DATA_DIR` | `./data` | Folder for births, reads and the finished days, relative to this folder |
+| `HOST` | `127.0.0.1` | Address to listen on (`0.0.0.0` in a container) |
+| `PORT` | `3000` | Port to listen on |
+| `PUBLIC_URL` | none | The site's public address, for `og:url` and `og:image`; without it, links use the request's host |
+| `BACKFILL_MAX_PAGES` | `0` | Development only: stop a births backfill after this many pages (0: no cap) |
+
+## Code
+
+Node 22, ESM, no dependencies, no build step.
+
+- `src/server.js`: starts the server live (`npm start`) or in replay (`npm run replay -- [folder]`), and stops it cleanly on SIGTERM.
+- `src/app.js`: one data folder's parts (store, days, images, tracker), and the replay app.
+- `src/config.js`: settings from the environment and the env file.
+- `src/routes.js`: pages with their share tags, the JSON API, images, fonts, `/healthz`, `/livez` and the security headers.
+- `src/tracker.js`: the live pipeline: births polls and backfills, birth gaps, checks, the read queue, burn checks, first-day volume, day builds and finishing a day.
+- `src/births.js`: `new_pools` pages to rows, and `tokens/{mint}/pools`.
+- `src/tokens.js`: rows to tokens: what is left out, groups, the move to PumpSwap, mint ages.
+- `src/reads.js`: one paged read of a pool, the read schedule, and merging a pool's reads.
+- `src/solana.js`: JSON-RPC lanes, base58, program-derived addresses, the PumpSwap decoder, the burn check.
+- `src/volume.js`: first-day volume from `pools/multi`.
+- `src/day.js`: the day model (pure): the arrays, the stats, survival, the busiest.
+- `src/days.js`: the days from a data folder, a replay bundle or both, search, and the token payload.
+- `src/store.js`: the data folder: append-only JSONL, atomic writes, reads merged per pool.
+- `src/images.js`: the poster, share card and token cards behind the render queue, and where they are kept.
+- `src/render/`: `film.js` (the float film and the develop), `exposure.js` (lines of light, the token view), `index.js` (poster, share card and token card layouts), `text.js` (text from the glyph atlases), `draw.js`, `png.js`, and `queue.js` with `worker.js` (render workers).
+- `src/replay.js`: writes the replay bundle. `src/offline.js`: blocks the network in replay.
+- `src/cg.js`: the Coingecko client: pacing, retries, counts per endpoint and the daily cap.
+- `src/log.js`: log lines with the key and RPC URL secrets taken out. `src/util.js`: small helpers.
+- `public/index.html` and `public/about.html`: the page shell and how it is made.
+- `public/app.js`: the page: loads a day, runs the time-lapse and the landing beat, hover, cards, Sort the sky, today.
+- `public/gl.js`: the WebGL2 light engine. `public/canvas2d.js`: the Canvas2D fallback.
+- `public/style.js`: every visual constant and mapping, shared by the page and the server.
+- `public/find.js`: hover, search and the token card. `public/findings.js`: the numbers, the survival chart, the table and the busiest trails below the photograph. `public/share.js`: the X post, the poster as a JPEG and the time-lapse video.
+- `public/site.css`, `public/favicon.svg`.
+- `scripts/snapshot.mjs`: writes the replay bundle from a data folder (`npm run snapshot -- <data folder>`).
+- `scripts/import-prototype.mjs`: how 6 December was built: the prototype's recorded births and reads, plus the re-reads on Solana.
+- `scripts/make-atlas.mjs`: draws the glyph atlases in `assets/atlas` with headless Chrome, once.
+- `assets/fonts`: Newsreader and Hanken Grotesk. `assets/atlas`: their glyph atlases.
+- `replay/`: the recorded days. `docs/`: the pictures in this file.
+- `Dockerfile`, `docker-entrypoint.sh`, `fly.toml`, `.env.example`.
+- `SPEC.md`: the build spec, with the changes made during the build at its top.
+
+## Licence
+
+MIT. See `LICENSE`. The fonts in `assets/fonts` are under the SIL Open Font License 1.1 (their `OFL.txt`).

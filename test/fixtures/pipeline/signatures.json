@@ -1,0 +1,33 @@
+{
+ "_source": "Solana getSignaturesForAddress on https://solana-rpc.publicnode.com, sent 2026-12-07T04:48:01.266Z, params [\"CYj4V1GgyFhkypwH27S7gX9ngfiCvyuNNUeTBoGuNWpr\",{\"limit\":1000,\"commitment\":\"confirmed\"}]: the pump-fun pool of JwRmixfF6PyCCoUHtYBW4XweBaRkJTgyVDZVMDUpump (born 2026-12-06T03:30:16Z). Trimmed to signature, slot, err, blockTime.",
+ "sentAt": "2026-12-07T04:48:01.266Z",
+ "pool": "CYj4V1GgyFhkypwH27S7gX9ngfiCvyuNNUeTBoGuNWpr",
+ "poolCreatedAt": 1796527816,
+ "mint": "JwRmixfF6PyCCoUHtYBW4XweBaRkJTgyVDZVMDUpump",
+ "result": [
+  {
+   "signature": "4NXLQWeeAezMeN5yZngZ5DLJaxQBZRyXaZUkym3VqVxEXJNebPxqtiZqycwhB9WsHAXRw7kRsEB1RV6gJ2c4GDrS",
+   "slot": 478450191,
+   "err": null,
+   "blockTime": 1796617419
+  },
+  {
+   "signature": "4eBWE8hHw8o17EZmXpQWqaPMnWuRJBH19Xnw65E6ot4Dm4wTUvtCVtV3yzR8aLSiRpEq2XdEtngLfG4ZS8BZghkN",
+   "slot": 478030415,
+   "err": null,
+   "blockTime": 1796527821
+  },
+  {
+   "signature": "2WiGh7NSPbM2BR8A6PEG1Skr6ntws4J37xTiDzqttTk5T2QGzY2qZYmwoEQK7MM5pGBMoUxQULHHfLCLsjS9Tvyu",
+   "slot": 478030404,
+   "err": null,
+   "blockTime": 1796527819
+  },
+  {
+   "signature": "E9FFdV5NfRqcAasLYT4xJ6FADzkYCDVrvFoUVfNYKRKACZy1Ffyp5N4HEeB7CBUosKiyQaXJyvAgmhtRzmLnwww",
+   "slot": 478030388,
+   "err": null,
+   "blockTime": 1796527816
+  }
+ ]
+}

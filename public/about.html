@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" class="page-about">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#060910">
+  <title>How it is made · Long Exposure</title>
+  <meta name="description" content="How Long Exposure is made: births from Coingecko new_pools, transactions read on Solana, the hour after midnight, and what is left out.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="page-top">
+    <div class="brand">
+      <a class="mark" href="/">Long Exposure</a>
+      <p class="when">How it is made</p>
+    </div>
+    <nav class="days" aria-label="Pages">
+      <a href="/">The latest day</a>
+      <a href="/today">Today</a>
+    </nav>
+  </header>
+
+  <main class="about">
+    <h1>Every token born on Solana in one day, as one long exposure.</h1>
+    <p class="lede">Each token is a line of light around a 24-hour circle, from its first pool to its last transaction of the day. Tens of thousands a day. Most are short dashes; the lines that run to the top are tokens that had a transaction in the hour after midnight.</p>
+
+    <section>
+      <h2 class="label">Births</h2>
+      <p>Coingecko's onchain API lists new pools on Solana (<code>new_pools</code>), newest first, about forty seconds of pools a page. The server reads it every three minutes and keeps every pool it sees. A token's first pool is its birth, and its place on the circle.</p>
+      <p>When a span of births could not be read, the day says so, with the hours, on its page, its poster and its preview image.</p>
+    </section>
+
+    <section>
+      <h2 class="label">Transactions, read on Solana</h2>
+      <p>For every pool of every token, the server asks a Solana RPC node for the pool's signatures (<code>getSignaturesForAddress</code>), newest first, a thousand a page. A read pages back until it meets the pool's previous read or the pool's creation. The successful signatures give a token its last transaction, its count of transactions and its activity in five-minute steps, which sets how bright each stretch of its line is. Every read of a pool is kept, and their counts per minute are merged.</p>
+      <p>Reads happen 20 minutes, 2 hours and 8 hours after a token's birth. A token is settled once its newest transaction is more than two hours older than the read. At 01:00 UTC the next day every token of the day, settled or not, gets one more read. The day is finished when those reads are done.</p>
+    </section>
+
+    <section>
+      <h2 class="label">The day, and the hour after midnight</h2>
+      <p>The day is the photograph. Lines, counts and brightness use only successful transactions from 00:00 to 24:00 UTC.</p>
+      <p>A token had a transaction in the hour after midnight when it had a successful transaction from 00:00 to 01:00 UTC the next day. Its line runs to the top of the circle. Every token gets the same one-hour window, wherever it was in the read queue, so one day can be compared with another.</p>
+    </section>
+
+    <section>
+      <h2 class="label">The burn that is left out</h2>
+      <p>About a day after their birth, many tokens get one transaction from the program <code class="addr">MAyhSmzXzV1pTf7LsNkrNwkWKTo4ougAJ1PPg47MD4e</code>. It burns one holder's balance of several tokens at once. It is not trading.</p>
+      <p>So a transaction 23.5 to 25.5 hours after a token's birth that would count for the hour after midnight is read in full (<code>getTransaction</code>). If it calls that program, directly or from another program, it counts nowhere: not as activity, not in the counts and not in the hour after midnight.</p>
+    </section>
+
+    <section>
+      <h2 class="label">What "went quiet" means</h2>
+      <p>A token went quiet when no transaction followed: its line ends at its last transaction. "Half went quiet within N minutes" is the median time from a token's first pool to its last transaction, over the tokens read.</p>
+      <p>While the hand moves, "yet to go quiet" counts the tokens born so far that still have a transaction ahead. When it lands at midnight, that count is the tokens that had a transaction in the hour after midnight.</p>
+      <p>The chart below the photograph gives, for each age, the share of tokens with a transaction at or after that age, among the tokens observed that long: up to midnight on a finished day, up to the latest read on a day in progress. A settled token counts at every age.</p>
+    </section>
+
+    <section>
+      <h2 class="label">Counts with a +</h2>
+      <p>A read stops after a set number of pages. When a read of any of a token's pools stops before it reaches the previous read or the pool's creation, the token's counts are floors. They show a +, on the page, in search and in the images. Sort the sky and the busiest list rank tokens on their transactions of the day.</p>
+      <p>Activity before the oldest signature such a read reached is not known, and it is not guessed.</p>
+    </section>
+
+    <section>
+      <h2 class="label">How to read the picture</h2>
+      <p>Angle is the time of day in UTC, clockwise from the top. Each token keeps a fixed distance from the centre, worked out from its address and spread evenly over the disc, the way stars keep their places in a night-sky photograph. Brightness follows activity in each five minutes, with a short afterglow. Only measured transactions give light: where a pool's read stopped early, the stretch before the oldest signature it reached is drawn at the faintest level, and the token's counts show a +.</p>
+      <p>"Sort the sky" moves every line to a distance set by its rank in transactions of the day: the quietest tokens gather in the centre and the busiest form the rim. Ties are broken by Coingecko volume.</p>
+      <ul class="key">
+        <li><i class="key pump"></i>pump.fun curve</li>
+        <li><i class="key moved"></i>moved to PumpSwap</li>
+        <li><i class="key launchpad"></i>other launchpads</li>
+        <li><i class="key direct"></i>pool made directly</li>
+      </ul>
+      <p>The light is added up the way film adds it: overlapping lines get brighter, then the whole frame is developed with one exposure, a soft bloom and a tone map that keeps each colour's hue. The page and the poster share the same constants.</p>
+    </section>
+
+    <section>
+      <h2 class="label">What is left out</h2>
+      <ul class="plain">
+        <li>Listed coins: any token with a Coingecko coin page was not born that day.</li>
+        <li>pump.fun's moves of older tokens: a token whose first pool in the day is pump.fun's own PumpSwap pool was born before the day.</li>
+        <li>Older tokens with a new pool: when a token's first pool is an ordinary pool and its mint has transactions from before the day, it is left out.</li>
+        <li>SOL, USDC and USDT as base tokens.</li>
+        <li>The burn described above.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="label">Known limits</h2>
+      <ul class="plain">
+        <li>Only pump.fun's move to PumpSwap is called a graduation. Other launchpads' moves are not checked on chain, so they are not claimed. "Moved to PumpSwap" counts the moves before midnight; a later move shows as "after midnight".</li>
+        <li>6 December 2026 was read before this server ran, once per pool after the day was over, with 100 signatures a pool, not 1,000, for pools that had under $2,000 of volume when <code>new_pools</code> listed them. Pools whose read stopped after midnight were read again. So were the 347 busiest pools whose read stopped early, back to their creation; 17 of them, all of very busy tokens, still stopped at 300,000 signatures. More of that day's counts are floors.</li>
+        <li>A pool that <code>new_pools</code> did not list, or a read that failed four times, is missing from the day.</li>
+        <li>First-day volume is Coingecko's 24-hour volume for each pool, read once the pool is a day old.</li>
+        <li>Times are UTC. A day is finished after its read at 01:00 UTC the next day.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="label">The data</h2>
+      <p>Each day is a small file anyone can read: <code>/api/day/YYYY-MM-DD</code> for the trails and the numbers, <code>/api/day/YYYY-MM-DD/names</code> for tickers, <code>/api/token/&lt;mint&gt;</code> for one token.</p>
+      <p>Posters are 2400 x 3000 PNG files at <code>/img/YYYY-MM-DD.png</code>. Download poster on the day's page gives the same picture as a JPEG, small enough to post.</p>
+      <p hidden><a id="posterPng" href="/">The latest poster, full size (PNG)</a></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <a href="https://www.coingecko.com/en/api" rel="noopener">Data by Coingecko API</a>
+    <span>Transactions read on Solana</span>
+    <a href="/">Long Exposure</a>
+  </footer>
+</body>
+</html>
