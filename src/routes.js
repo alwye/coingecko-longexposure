@@ -144,12 +144,12 @@ export function medianWords(min) {
   return `${tenths(min / 60)} hours`;
 }
 
-// Whether a day's lines end at trades (public/findings.js tradeEnds): a finished day, or a day in
-// progress whose read pools nearly all have their trade end (stats.ends). Until then a line ends at
+// Whether a day's lines end at trades (public/findings.js tradeEnds): once its read pools nearly all
+// have their trade end (stats.ends). Until then, and on a day finished without them, a line ends at
 // the token's newest transaction. A model without stats.ends is taken as it is.
 export function tradeEnds(model) {
   const e = model?.stats?.ends;
-  if (!model || model.complete !== false || !e) return true;
+  if (!model || !e) return true;
   return Number.isFinite(e.pools) && e.readPools > 0 && e.pools >= 0.9 * e.readPools;
 }
 

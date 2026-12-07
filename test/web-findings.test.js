@@ -6,7 +6,7 @@ import {
   fmtInt, fmtPct, fmtDur, fmtDurShort, hhmm, dateLong, dateShort, fmtUsd, dayOver, headlines, survivalSeries, groupRows,
   afterMidnight, cappedOf, countText, findingLine, pastLine, pastShare, gapLines, busiestLine, groupHeads,
   sortLine, birthRate, lastTradeCluster, clusterLine, tickerShare, tickerShareLine, tickerLine, volumeListed,
-  tradeEnds, endWords, endsNote, chartSub, afterTrade, AFTER_CHECK, AFTER_LABEL,
+  tradeEnds, endWords, endsNote, chartSub, afterTrade, AFTER_CHECK, AFTER_LABEL, survivalNote,
 } from '../public/findings.js';
 import { fixtureDay } from './helpers/pipeline-day.js';
 
@@ -103,13 +103,36 @@ test('a day without trade ends names the newest transaction in the busiest list,
   assert.match(headlines(after).find((x) => x.id === 'midnight').text, /^traded in the hour after midnight/);
 });
 
+test('a day finished without its trade ends names the newest transaction everywhere, and says how many were read', () => {
+  // Finished at 12 h with its trade ends still failing, or with the server down from 01:00 to 12:00:
+  // its lines end at each token's newest transaction, fee sweeps included.
+  const forced = { ...finished, stats: { ...finished.stats, born: 10, read: 10, pastMidnight: 2, ends: { pools: 0, readPools: 3 } } };
+  assert.equal(tradeEnds(forced), false);
+  assert.deepEqual(endWords(forced), { trade: false, last: 'newest transaction', did: 'had a transaction' });
+  assert.equal(endsNote(forced), 'The last trade was read for 0 of 3 pools. Where it was not, a line ends at the token\'s newest transaction, fee sweeps included.');
+  assert.equal(headlines(forced).find((x) => x.id === 'midnight').text, 'had a transaction in the hour after midnight. That is 20% of the tokens read.');
+  assert.deepEqual(busiestLine({ index: 0, sym: 'Blip', tx: 25, end: 6015, past: 0 }, forced), ['Blip', '25 transactions', 'newest transaction 10:01']);
+  assert.equal(chartSub(endWords(forced)), 'Share of tokens with a transaction at or after each age, among tokens observed that long.');
+  assert.equal(pastLine({ ...forced, past: [1] }), 'Still lit: the tokens that had a transaction in the hour after midnight.');
+  assert.equal(clusterLine({ ...clusterDay(), stats: forced.stats }), '70 tokens had their newest transaction 6 hours after birth. 60 of them had no transaction in the 4 hours before it.');
+  assert.equal(afterTrade({ ...sixth, stats: { ...sixth.stats, ends: { pools: 0, readPools: 43831 } } }), null);
+  // The same day with nearly every read pool's trade end (90%): the words of a finished day, no note.
+  const read = { ...forced, stats: { ...forced.stats, ends: { pools: 27, readPools: 30 } } };
+  assert.equal(tradeEnds(read), true);
+  assert.equal(endsNote(read), '');
+  assert.equal(pastLine({ ...read, past: [1] }), 'Still lit: the tokens that traded in the hour after midnight.');
+  // A finished day of the fixture (built without trade ends), then with them.
+  assert.match(headlines(fixtureDay().model).find((x) => x.id === 'midnight').text, /^had a transaction in the hour after midnight\./);
+  assert.match(headlines(fixtureDay({ ends: true }).model).find((x) => x.id === 'midnight').text, /^traded in the hour after midnight\./);
+});
+
 // 6 Dec 2026 rebuilt with stats.afterTrade (src/day.js): the day counted to each token's last
 // transaction of any kind, as before trade ends, next to the day counted to its last trade.
 const sixth = {
   day: '2026-12-06', complete: true, n: 40764,
   stats: {
     born: 40764, read: 40764, medianMin: 2.7, pastMidnight: 1559, pastWindowMin: 60, ends: { pools: 43810, readPools: 43831 },
-    afterTrade: { tokens: 26104, medianMinTx: 15, pastTx: 2012, byGroup: { pump: { tokens: 23696, medianMinTx: 14.5, pastTx: 1813 }, launchpad: { tokens: 546, medianMinTx: 29.3, pastTx: 93 }, direct: { tokens: 1862, medianMinTx: 22.8, pastTx: 106 } } },
+    afterTrade: { tokens: 26104, medianMinTx: 15, pastTx: 2021, byGroup: { pump: { tokens: 23696, medianMinTx: 14.5, pastTx: 1820 }, launchpad: { tokens: 546, medianMinTx: 29.3, pastTx: 95 }, direct: { tokens: 1862, medianMinTx: 22.8, pastTx: 106 } } },
   },
 };
 
@@ -117,7 +140,7 @@ test('after the last trade: the median to the last transaction of any kind next 
   const a = afterTrade(sixth);
   assert.deepEqual(a.tx, { value: '15 min', text: 'Half went quiet within 15 minutes, counted to their last transaction of any kind.' });
   assert.deepEqual(a.trade, { value: '2.7 min', text: 'Half went quiet within 2.7 minutes, counted to their last trade.' });
-  assert.equal(a.text, '26,104 tokens, 64% of those read, had a transaction after their last trade and before midnight. Of 47 such transactions checked on chain, 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. In the hour after midnight, 2,012 tokens had a transaction and 1,559 traded.');
+  assert.equal(a.text, '26,104 tokens, 64% of those read, had a transaction after their last trade and before midnight. Of 47 such transactions checked on chain, 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. In the hour after midnight, 2,021 tokens had a transaction and 1,559 traded.');
   assert.equal(a.note, '');
   // The same median as the headline number above it.
   assert.equal(a.trade.value, headlines(sixth).find((h) => h.id === 'median').value);
@@ -215,7 +238,7 @@ test('formatters', () => {
 });
 
 test('headlines: three findings from the stats of a finished day', () => {
-  const { model } = fixtureDay();
+  const { model } = fixtureDay({ ends: true });
   const st = model.stats;
   const h = headlines(model);
   assert.deepEqual(h.map((x) => x.id), ['born', 'median', 'midnight']);
@@ -271,6 +294,14 @@ test('dayOver: births are final once the 24 hours have passed', () => {
   assert.equal(dayOver({ day: '2026-12-06', complete: false, asOf: '2026-12-07T00:30:00Z' }), true);
   assert.equal(dayOver({ day: '2026-12-07', complete: false, asOf: '2026-12-07T14:30:00Z' }), false);
   assert.equal(dayOver(null), false);
+});
+
+test('survivalNote: only before the day\'s midnight, when the chart stops at an hour', () => {
+  assert.equal(survivalNote({ day: '2026-12-07', complete: false, asOf: '2026-12-07T14:30:00Z' }), 'Longer ages appear after midnight UTC.');
+  // After midnight src/day.js shows every age, even while the day's last trades are still read.
+  assert.equal(survivalNote({ day: '2026-12-06', complete: false, asOf: '2026-12-07T03:00:00Z' }), null);
+  assert.equal(survivalNote({ day: '2026-12-06', complete: true }), null);
+  assert.equal(survivalNote(null), null);
 });
 
 test('survivalSeries: shares and counts as src/day.js writes them', () => {

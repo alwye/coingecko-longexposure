@@ -93,15 +93,16 @@ export function afterMidnight(stats) {
 export const pastOf = (model, i) => !!(model && model.past && model.past[i] === 1);
 
 /**
- * Whether the model's lines end at trades (src/ends.js). A finished day's do. A day in progress has
- * none until its hour after midnight is over: its pools' trade ends are read after 01:00 UTC the next
- * day, and until then a line ends at the token's newest transaction, fee sweeps included. Its
- * stats.ends ({pools, readPools}: read pools with a trade end) tells when nearly all have one. A
- * model without stats.ends (built before it) is taken as it is.
+ * Whether the model's lines end at trades (src/ends.js): once nearly all its read pools have their
+ * trade end (stats.ends: {pools, readPools}, read pools with a trade end). A day in progress has none
+ * until its hour after midnight is over: its pools' trade ends are read after 01:00 UTC the next day,
+ * and until then a line ends at the token's newest transaction, fee sweeps included. A day finished
+ * without them (at 12 h, its trade ends still failing) keeps those lines. A model without stats.ends
+ * (built before it) is taken as it is.
  */
 export function tradeEnds(model) {
   const e = model && model.stats && model.stats.ends;
-  if (!model || model.complete !== false || !e) return true;
+  if (!model || !e) return true;
   return isNum(e.pools) && isNum(e.readPools) && e.readPools > 0 && e.pools >= 0.9 * e.readPools;
 }
 
@@ -114,9 +115,17 @@ const TX_WORDS = Object.freeze({ trade: false, last: 'newest transaction', did: 
  */
 export const endWords = (model) => (tradeEnds(model) ? TRADE_WORDS : TX_WORDS);
 
-/** For a day whose lines do not end at trades yet: where they end, and when that changes; '' otherwise. */
+/**
+ * For a day whose lines do not end at trades: where they end, and when that changes; for a finished
+ * day, how many pools had their last trade read; '' otherwise.
+ */
 export function endsNote(model) {
   if (!model || tradeEnds(model)) return '';
+  if (model.complete !== false) {
+    const e = model.stats.ends;
+    if (!(e.readPools > 0)) return '';
+    return `The last trade was read for ${fmtInt(e.pools)} of ${fmtInt(e.readPools)} pools. Where it was not, a line ends at the token's newest transaction, fee sweeps included.`;
+  }
   return 'Each line ends at the token\'s newest transaction for now, fee sweeps included. Its last trade is read after 01:00 UTC the next day.';
 }
 
@@ -135,6 +144,12 @@ export function countText(tx, capped = null) {
   if (!isNum(tx) || tx < 0) return '';
   return `${fmtInt(tx)}${capped === true || (capped == null && tx >= 1000) ? '+' : ''}`;
 }
+
+/**
+ * The note under the survival chart. Before its midnight a day has ages up to an hour only
+ * (src/day.js inProgress); from midnight every age shows, even while the day is still read.
+ */
+export const survivalNote = (model) => (model && model.complete === false && !dayOver(model) ? 'Longer ages appear after midnight UTC.' : null);
 
 /** True once the day's 24 hours have passed (births are then final, even while trails are still read). */
 export function dayOver(model) {
@@ -155,13 +170,14 @@ export function findingLine(model) {
 
 /**
  * The line of the landing beat, while only those tokens stay lit (the counter has their number):
- * "Still lit: the tokens that traded in the hour after midnight."; '' when the day has no such
- * token, is still in progress, or carries no per-token flags to light them by.
+ * "Still lit: the tokens that traded in the hour after midnight." ("had a transaction" on a day whose
+ * lines do not end at trades); '' when the day has no such token, is still in progress, or carries no
+ * per-token flags to light them by.
  */
 export function pastLine(model) {
   const st = (model && model.stats) || {};
   if (!model || model.complete === false || !isNum(st.pastMidnight) || !(st.pastMidnight > 0) || !Array.isArray(model.past)) return '';
-  return `Still lit: the tokens that traded ${afterMidnight(st)}.`;
+  return `Still lit: the tokens that ${endWords(model).did} ${afterMidnight(st)}.`;
 }
 
 /**
@@ -438,12 +454,13 @@ export function lastTradeCluster(model, { min = 50, ratio = 10, side = 30, width
 
 /**
  * The cluster in words, for under the survival chart: "N tokens had their last trade 6 hours after
- * birth. M of them had no transaction in the 4 hours before it." '' when there is none.
+ * birth. M of them had no transaction in the 4 hours before it." ("newest transaction" on a day whose
+ * lines do not end at trades). '' when there is none.
  */
 export function clusterLine(model) {
   const c = lastTradeCluster(model);
   if (!c) return '';
-  let s = `${fmtInt(c.count)} tokens had their last trade ${fmtDur(c.start + c.minutes / 2)} after birth.`;
+  let s = `${fmtInt(c.count)} tokens had their ${endWords(model).last} ${fmtDur(c.start + c.minutes / 2)} after birth.`;
   if (c.quiet > 0) s += ` ${fmtInt(c.quiet)} of them had no transaction in the 4 hours before it.`;
   return s;
 }
@@ -544,7 +561,7 @@ export function renderFindings(root, model, { onToken, names = null } = {}) {
   if (isNum(st.read) && isNum(st.born) && st.read < st.born) {
     root.append(el('p', 'aside', `Numbers about transactions count the ${fmtInt(st.read)} tokens read so far, of ${fmtInt(st.born)} born.`));
   }
-  // A day in progress: its lines end at transactions, not trades, until after midnight.
+  // A day in progress, or one finished without its trade ends: its lines end at transactions, not trades.
   const words = endWords(model);
   const note = endsNote(model);
   if (note) root.append(el('p', 'aside ends', note));
@@ -556,8 +573,8 @@ export function renderFindings(root, model, { onToken, names = null } = {}) {
   const narrow = root.clientWidth > 0 && root.clientWidth < 560;
   if (surv) {
     const chart = survivalChart(surv, narrow, words);
-    // A day in progress has ages up to an hour only (src/day.js).
-    if (model.complete === false) chart.append(el('p', 'aside', 'Longer ages appear when the day is finished.'));
+    const later = survivalNote(model);
+    if (later) chart.append(el('p', 'aside', later));
     const cluster = clusterLine(model);
     if (cluster) chart.append(el('p', 'aside cluster', cluster));
     root.append(chart);

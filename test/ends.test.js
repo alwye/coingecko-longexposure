@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { anchorAt, ataOf, instructionNames, isTrade, tradeEnds, usableEnds, TOKEN_2022, TOKEN_PROGRAM, VAULT_LIMIT, TAIL_LIMIT, START_SLACK_S } from '../src/ends.js';
 import { WINDOW_S } from '../src/reads.js';
-import { createCall, dayPools, settledIn, anchorAtSlot } from '../scripts/trade-ends.mjs';
+import { createCall, dayPools, settledIn, anchorAtSlot, DEFAULTS, PUBLICNODE } from '../scripts/trade-ends.mjs';
 
 const D1 = Date.UTC(2026, 11, 7) / 1000;
 const W1 = D1 + WINDOW_S;
@@ -401,6 +401,43 @@ test('the script\'s call: a 429 slows down and tries again; it gives up after ma
   await assert.rejects(e.call('getSlot', []), gaveUp);
   await assert.rejects(e.call('getTransaction', ['S']), gaveUp);
   assert.equal(down.bodies.length, 6);
+});
+
+test('the script\'s call: by default at most 3 calls a second, each call of a batch counted', async () => {
+  // publicnode allows about 9 to 10 calls a second an IP, shared with the live server on the same
+  // machine (6 a second). Time that moves only when the call sleeps: timers run in order.
+  let t = 0;
+  const timers = [];
+  const sleep = (ms) => new Promise((res) => timers.push({ at: t + Math.max(0, ms), res }));
+  const sent = [];
+  const fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    for (const q of Array.isArray(body) ? body : [body]) sent.push(t);
+    const reply = Array.isArray(body) ? body.map((q) => ({ jsonrpc: '2.0', id: q.id, result: [] })) : { jsonrpc: '2.0', id: body.id, result: null };
+    return { status: 200, ok: true, json: async () => reply };
+  };
+  const { call } = createCall({ url: PUBLICNODE, fetch, sleep, now: () => t });
+  let done = 0;
+  const jobs = [];
+  for (let i = 0; i < 200; i++) jobs.push(call('getSignaturesForAddress', [`a${i}`, { limit: 1000 }]).then(() => done++));
+  for (let i = 0; i < 30; i++) jobs.push(call('getTransaction', [`s${i}`, {}]).then(() => done++));
+  while (done < jobs.length) {
+    for (let k = 0; k < 5; k++) await new Promise((r) => setImmediate(r));
+    if (!timers.length) continue;
+    timers.sort((a, b) => a.at - b.at);
+    const next = timers.shift();
+    t = Math.max(t, next.at);
+    next.res();
+  }
+  assert.equal(sent.length, 230);
+  // The most calls sent in any one second.
+  let most = 0;
+  for (let i = 0, j = 0; i < sent.length; i++) {
+    while (sent[i] - sent[j] >= 1000) j++;
+    most = Math.max(most, i - j + 1);
+  }
+  assert.ok(most <= 3, `${most} calls in one second`);
+  assert.deepEqual(DEFAULTS, { rate: 2, txRate: 1, batch: 2 });
 });
 
 test('the script\'s call: an error that names the RPC URL keeps the URL\'s secret parts out', async () => {

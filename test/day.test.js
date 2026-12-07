@@ -461,10 +461,10 @@ test('afterTrade: what counting every transaction would show next to the line to
   assert.equal(b.pastMidnight, 0);
   assert.deepEqual([b.afterTrade.tokens, b.afterTrade.medianMinTx, b.afterTrade.pastTx], [1, 840, 1]);
   // A trade in the hour after midnight the read did not count: the line runs to midnight; nothing came
-  // after its last trade.
+  // after its last trade, and that trade is a transaction in the hour after midnight too.
   const c = dayWith(quiet, new Map([['Q', endsLine({ past: true })]])).model.stats;
   assert.deepEqual([c.pastMidnight, c.medianMin], [1, 840]);
-  assert.deepEqual([c.afterTrade.tokens, c.afterTrade.medianMinTx, c.afterTrade.pastTx], [0, 25, 0]);
+  assert.deepEqual([c.afterTrade.tokens, c.afterTrade.medianMinTx, c.afterTrade.pastTx], [0, 840, 1]);
   // What the line does not settle comes from the read: no difference.
   const d = dayWith(quiet, new Map([['Q', endsLine({ last: null, lastKnown: false })]])).model.stats;
   assert.deepEqual([d.medianMin, d.afterTrade.tokens, d.afterTrade.medianMinTx], [25, 0, 25]);
@@ -492,4 +492,49 @@ test('afterTrade: over all the pools of a token; a pool without a line adds no d
   }
   assert.equal(tokenFacts(built.tokens.find((x) => x.mint === P.unread), reads, D1).lastTx, null);
   assert.equal(model.stats.afterTrade, undefined);
+});
+
+test('afterTrade: a trade is a transaction, so the newest transaction is never before the last trade', () => {
+  // An older read (no v) counts per minute from the pool's creation second, here 40 s past the minute.
+  // Its last minute of the day starts at 23:59:40 and holds a trade at 00:00:10 on 7 Dec: the read has
+  // it in the day, the ends line in the hour after midnight.
+  const t = D0 + 40;
+  const { tokens } = buildTokens([{ ...oneRow, t }], { day: '2026-12-06' });
+  const older = { pool: 'Q', mint: 'N', dex: 'pump-fun', t, at: D1 + 7200, n: 2, ok: 2, full: true, limit: 1000, last: D1 + 10, oldest: t, prof: [[0, 1], [Math.floor((D1 + 10 - t) / 60), 1]] };
+  const olderReads = new Map([['Q', older]]);
+  const a = dayWith(olderReads, new Map([['Q', endsLine({ last: t, past: true })]]), tokens).model.stats;
+  assert.equal(a.pastMidnight, 1);
+  assert.equal(a.afterTrade.pastTx, 1, 'a token that traded in the hour after midnight had a transaction then');
+  assert.equal(a.afterTrade.medianMinTx, a.medianMin);
+  // The read's newest transaction of the day is the start of its minute (23:59:40, up to 59 s early);
+  // the line's last trade is to the second (23:59:55). The newest transaction is that trade.
+  const f = tokenFacts(tokens[0], olderReads, D1, new Map([['Q', endsLine({ last: D1 - 5 })]]));
+  assert.deepEqual([f.last, f.lastTx, f.past, f.pastTx], [D1 - 5, D1 - 5, false, false]);
+  const b = dayWith(olderReads, new Map([['Q', endsLine({ last: D1 - 5 })]]), tokens).model.stats;
+  assert.deepEqual([b.medianMin, b.afterTrade.tokens, b.afterTrade.medianMinTx], [1439.3, 0, 1439.3]);
+});
+
+test('capped: a line that runs past what the reads cover has a floor for a count', () => {
+  // One read, 20 minutes after birth: the trades at 10:00:30 and 10:10. The ends line has a last trade
+  // at 15:00, 5 h after birth: the line runs there, while its count stops at the read.
+  const early = summarise({ pool: 'Q', mint: 'N', dex: 'pump-fun', t: T }, [T + 600, T + 30].map(ok), { at: T + 1200, dayEnd: D1, born: T });
+  const reads1 = new Map([['Q', early]]);
+  const a = dayWith(reads1, new Map([['Q', endsLine({ last: T + 5 * 3600 })]]));
+  assert.deepEqual([a.model.end[0], a.model.tx[0], a.model.capped[0], a.model.stats.capped], [tenthsOf(T + 5 * 3600), 2, 1, 1]);
+  assert.equal(a.details.pools[0][0][4], 0, 'the pool is not read up to the line\'s end');
+  // A trade in the hour after midnight: the line runs to midnight; the read stops at 10:20.
+  const b = dayWith(reads1, new Map([['Q', endsLine({ past: true })]]));
+  assert.deepEqual([b.model.end[0], b.model.capped[0]], [MIDNIGHT, 1]);
+  // The line ends before the read: no floor.
+  const c = dayWith(reads1, new Map([['Q', endsLine()]]));
+  assert.deepEqual([c.model.end[0], c.model.capped[0]], [tenthsOf(T + 600), 0]);
+  // A token's line runs to its latest last trade over its pools: its PumpSwap pool (no line), read
+  // at 10:30, is not read up to the curve's last trade at 15:00 (the curve itself is read past it).
+  const rows = [oneRow, { ...oneRow, pool: 'R', dex: 'pumpswap', t: T + 1200 }];
+  const { tokens } = buildTokens(rows, { day: '2026-12-06', canonical: new Map([['R', true]]) });
+  const curve = summarise({ pool: 'Q', mint: 'N', dex: 'pump-fun', t: T }, [T + 5 * 3600, T + 600, T + 30].map(ok), { at: D1 + 3700, dayEnd: D1, born: T });
+  const swap = summarise({ pool: 'R', mint: 'N', dex: 'pumpswap', t: T + 1200 }, [T + 1260].map(ok), { at: T + 1800, dayEnd: D1, born: T });
+  const d = dayWith(new Map([['Q', curve], ['R', swap]]), new Map([['Q', endsLine({ last: T + 5 * 3600 })]]), tokens);
+  assert.deepEqual([d.model.end[0], d.model.tx[0], d.model.capped[0]], [tenthsOf(T + 5 * 3600), 4, 1]);
+  assert.deepEqual(d.details.pools[0].map((p) => p[4]), [1, 0]);
 });

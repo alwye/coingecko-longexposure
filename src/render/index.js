@@ -11,8 +11,9 @@ import { atlasFor, balance, drawText, lineHeight, measure, supports, textBox, wr
 
 export const ATTRIBUTION = 'Data by Coingecko API';
 export const CREDIT = 'Data by Coingecko API · Transactions read on Solana';
-// How to read the poster; a day whose trade ends are not read yet ends its lines at the newest transaction.
-const how = (trade) => `One line per token, from its first pool to its ${trade ? 'last trade' : 'newest transaction so far'}. One turn is 24 hours, clockwise from the top. Brighter means more transactions that minute.`;
+// How to read the poster; a day whose trade ends are not read yet ends its lines at the newest
+// transaction so far, and a day finished without them at the newest transaction (done).
+const how = (trade, done = false) => `One line per token, from its first pool to its ${trade ? 'last trade' : done ? 'newest transaction' : 'newest transaction so far'}. One turn is 24 hours, clockwise from the top. Brighter means more transactions, counted in five-minute steps.`;
 // The note on births that were not read: the how-to and credit styles, a little brighter (same atlases).
 const NOTE = Object.freeze({ poster: { ...TEXT.posterHow, alpha: 0.84 }, side: { ...TEXT.sideCredit, alpha: 0.8 } });
 // Poster trail labels keep this far from the image's edges (px), like the hour labels at 06:00 and 18:00.
@@ -71,14 +72,14 @@ export function medianText(min) {
 }
 
 /**
- * Whether the model's lines end at trades (src/ends.js), as public/findings.js tradeEnds says: a
- * finished day, or a day in progress whose read pools nearly all have their trade end (stats.ends).
- * Until then a line ends at the token's newest transaction. A model without stats.ends is taken as
- * it is.
+ * Whether the model's lines end at trades (src/ends.js), as public/findings.js tradeEnds says: once
+ * its read pools nearly all have their trade end (stats.ends). Until then, and on a day finished
+ * without them, a line ends at the token's newest transaction. A model without stats.ends is taken
+ * as it is.
  */
 export function tradeEnds(model) {
   const e = model?.stats?.ends;
-  if (!model || model.complete !== false || !e) return true;
+  if (!model || !e) return true;
   return Number.isFinite(e.pools) && e.readPools > 0 && e.pools >= 0.9 * e.readPools;
 }
 
@@ -345,7 +346,7 @@ export function posterLayout(model, names) {
   const named = !labelled ? '' : labelled === 1
     ? ` One of the busiest tokens is named${counted ? ', with its transactions that day' : ''}.`
     : ` ${word[0].toUpperCase()}${word.slice(1)} of the busiest tokens are named${counted === labelled ? ', with their transactions that day' : ''}.`;
-  const howLines = linesAt(balance(how(tradeEnds(model)) + named, TEXT.posterHow, rightW), TEXT.posterHow, rightX, howTop);
+  const howLines = linesAt(balance(how(tradeEnds(model), model.complete !== false) + named, TEXT.posterHow, rightW), TEXT.posterHow, rightX, howTop);
   texts.push(...howLines);
   // What was not read (births in a gap, tokens without a read yet): under how to read it, a little
   // brighter, one sentence to a line, never dropped.
@@ -404,7 +405,9 @@ export function ogLayout(model) {
  * - Last trade: its last trade of the day, or "after midnight" for a token that traded in the
  *   window after midnight (SPEC 6a/6b: the day holds no later time, and a later signature in older
  *   reads can be the burn). "Newest transaction" on a day whose trade ends are not read yet.
- * - First to last: from its birth to that trade; to midnight with "+" for one after midnight.
+ * - Birth to last trade, as on the page's card (public/find.js), or "First to last" on a day whose
+ *   lines end at the newest transaction: from its birth to that end; to midnight with "+" for one
+ *   after midnight.
  * - Transactions: its count of the day, with "+" when a pool read stopped early (cappedOf; when
  *   that is unknown, from 1,000 up, since a read of 1,000 signatures is a floor).
  * - Moved to PumpSwap: "after midnight" for a move the day model caps at midnight.
@@ -422,7 +425,8 @@ export function tokenFacts(model, i, detail = null) {
     const tx = model.tx[i];
     facts.push({ label: lastLabel, value: last });
     facts.push({ label: 'Transactions', value: countText(tx, capped === null ? tx >= 1000 : capped) });
-    facts.push({ label: 'First to last', value: span });
+    // "Birth to newest transaction" does not fit the image; that rarer case keeps the shorter label.
+    facts.push({ label: tradeEnds(model) ? 'Birth to last trade' : 'First to last', value: span });
   }
   const venue = model.venues && model.venue ? model.venues[model.venue[i]] : null;
   if (venue) facts.push({ label: 'First pool', value: venueName(venue) });

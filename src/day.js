@@ -52,13 +52,18 @@ const NO_ENDS = new Map();
 // starts at or before the token's end; for a pool without a usable ends line, every one before d1, as
 // before. Only measured transactions give light: a span of a pool that no read covers (before the
 // oldest signature of a capped read) adds nothing to act, so the trail stays at the floor there.
-// capped: some in-day span of a pool is not covered by a read, so tx is a floor. readAt: the time up
-// to which every pool of the token has been read (a pool not read yet counts from its creation): the
-// token is observed up to then. readPools: pools read; endsPools: of them, those with a usable line.
-// lastTx, pastTx: the same ends by transactions of any kind, from the reads alone (the rule before
-// trade ends): the newest successful signature before d1 over the read pools (inLast), and a
-// successful signature in the window that is not the burn (win). When no pool of the token has a
-// usable line they equal last and past.
+// capped: some in-day span of a pool is not covered by a read, so tx is a floor: a span from the
+// pool's creation up to its newest read, or up to the end its token's ends lines give the line when
+// that is later (a last trade after the reads, or a trade in the hour after midnight). readAt: the
+// time up to which every pool of the token has been read (a pool not read yet counts from its
+// creation): the token is observed up to then. readPools: pools read; endsPools: of them, those with
+// a usable line.
+// lastTx, pastTx: the same ends by transactions of any kind (the rule before trade ends): the newest
+// successful signature before d1 over the read pools (inLast), and a successful signature in the
+// window that is not the burn (win). A trade is a transaction: a pool's last trade and a trade in the
+// window count too (an older read keeps per-minute counts, so its newest transaction can be up to
+// 59 s early, and its minute that starts before d1 can hold a trade after it). When no pool of the
+// token has a usable line they equal last and past.
 export function tokenFacts(token, reads, d1, ends = NO_ENDS) {
   let read = false;
   let last = null;
@@ -70,6 +75,8 @@ export function tokenFacts(token, reads, d1, ends = NO_ENDS) {
   let capped = false;
   let readPools = 0;
   let endsPools = 0;
+  // The end the ends lines give the token's line (null: none).
+  let lineEnd = null;
   const bins = new Map();
   const pools = [];
   const seen = [];
@@ -96,17 +103,25 @@ export function tokenFacts(token, reads, d1, ends = NO_ENDS) {
     const poolPast = use && e.pastKnown ? e.past === true : readPast;
     if (poolLast !== null && (last === null || poolLast > last)) last = poolLast;
     if (poolPast) past = true;
-    if (readLast !== null && (lastTx === null || readLast > lastTx)) lastTx = readLast;
-    if (readPast) pastTx = true;
-    // In-day spans no read covers, from the pool's creation up to its newest read: left unlit.
-    const unknown = uncovered(Math.min(p.t, minuteBase(r, p)), Math.min(d1, r.at), r.spans);
-    if (unknown.length) capped = true;
-    seen.push({ r, p, use });
-    pools.push({ pool: p.pool, dex: p.dex, t: p.t, last: poolLast, full: unknown.length === 0, read: true });
+    if (use && e.pastKnown && e.past === true) lineEnd = d1;
+    else if (use && e.lastKnown && poolLast !== null && (lineEnd === null || poolLast > lineEnd)) lineEnd = poolLast;
+    // A trade is a transaction: the newest transaction is no older than the last trade.
+    const txLast = poolLast !== null && (readLast === null || poolLast > readLast) ? poolLast : readLast;
+    if (txLast !== null && (lastTx === null || txLast > lastTx)) lastTx = txLast;
+    if (readPast || poolPast) pastTx = true;
+    seen.push({ r, p, use, row: pools.length });
+    pools.push({ pool: p.pool, dex: p.dex, t: p.t, last: poolLast, full: true, read: true });
   }
   // The token's end: d1 when it traded in the window, else its last trade (its birth when none).
   const end = past ? d1 : (last ?? token.born);
-  for (const { r, p, use } of seen) {
+  for (const { r, p, use, row } of seen) {
+    // In-day spans no read covers, from the pool's creation up to its newest read, or up to the end
+    // the ends lines give the line when that is later: left unlit, and the count is a floor.
+    const unknown = uncovered(Math.min(p.t, minuteBase(r, p)), Math.min(d1, Math.max(r.at, lineEnd ?? -Infinity)), r.spans);
+    if (unknown.length) {
+      capped = true;
+      pools[row].full = false;
+    }
     const b0 = minuteBase(r, p);
     for (const [m, n] of r.prof) {
       const s = b0 + 60 * m;
@@ -173,8 +188,9 @@ function survivalRow() {
 // Over the read tokens: tokens, those with a transaction before midnight after their line's end;
 // medianMinTx, the median life to the last transaction before midnight, or to midnight with a
 // transaction in the hour after it (as medianMin); pastTx, those with a transaction in the hour after
-// midnight that is not the burn (as pastMidnight); byGroup, the same by group. A pool without a usable
-// line gives the same end both ways.
+// midnight that is not the burn (as pastMidnight); byGroup, the same by group. A trade is a
+// transaction, so pastTx counts every token of pastMidnight. A pool without a usable line gives the
+// same end both ways.
 export function buildDay({ day, tokens, reads, volume = new Map(), ends = new Map(), nowS, complete = false, mode = 'live', leftOut = null, tokenReads = null }) {
   const d0 = dayStart(day);
   if (!Number.isFinite(d0)) throw new Error(`bad day: ${day}`);

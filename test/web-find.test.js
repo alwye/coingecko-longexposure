@@ -168,7 +168,8 @@ test('a day whose trade ends are not read yet names the newest transaction on th
 });
 
 test('tipFacts and cardFacts come from the day model of the fixture day', () => {
-  const { model: m } = fixtureDay();
+  // Built with its trade ends: its lines end at trades.
+  const { model: m } = fixtureDay({ ends: true });
   const p = prepareDay(m);
   for (let i = 0; i < m.n; i++) {
     const tip = tipFacts(m, p, i);

@@ -42,7 +42,8 @@ const json = async (p, o) => {
 };
 
 test.before(async () => {
-  data = fixtureDataDir();
+  // The fixture day as a finished day whose trade ends were read: its lines end at trades.
+  data = fixtureDataDir({ ends: true });
   proc = spawn(process.execPath, ['src/server.js', '--replay', data.dir], {
     cwd: ROOT,
     env: { ...process.env, PORT: '0', HOST: '127.0.0.1', PUBLIC_URL: ORIGIN, COINGECKO_API_KEY: '' },
@@ -385,9 +386,25 @@ test('a day whose trade ends are not read yet names the newest transaction in it
   assert.equal(tradeEnds(ended), true);
   assert.match(dayFinding(ended), /1,234 traded in the hour after midnight\.$/);
   assert.ok(pageMeta({ kind: 'token', token, tokenDay: { ...ended, capped: [0, 0] }, origin: ORIGIN }).html.includes('Last trade that day at 23:59 UTC. It traded in the hour after midnight.'));
-  // A finished day, and a model from before stats.ends, say "traded".
+  // A model from before stats.ends says "traded".
   assert.equal(tradeEnds({ day: DAY, complete: true, stats: {} }), true);
   assert.equal(tradeEnds({ day: DAY, complete: false, stats: {} }), true);
+});
+
+test('a day finished without its trade ends names the newest transaction in its meta', () => {
+  // Finished at 12 h with its trade ends still failing: its lines end at each token's newest transaction.
+  const stats = { born: 12345, read: 12345, medianMin: 12.7, pastMidnight: 1234, pastWindowMin: 60, ends: { pools: 0, readPools: 13000 } };
+  const forced = { day: DAY, complete: true, asOf: '2026-12-07T12:00:00Z', stats };
+  assert.equal(tradeEnds(forced), false);
+  assert.equal(dayFinding(forced), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 13 minutes. 1,234 had a transaction in the hour after midnight.');
+  const token = { mint: P.grad, index: 1, sym: 'AAA', day: DAY, born: '2026-12-06T02:21:01Z', lastTx: '2026-12-06T23:59:00Z', venue: 'pump-fun', tx: 12, pastMidnight: true, pools: [] };
+  const meta = pageMeta({ kind: 'token', token, tokenDay: { ...forced, capped: [0, 0] }, origin: ORIGIN, pathname: `/t/${P.grad}` });
+  assert.ok(meta.html.includes('Newest transaction that day at 23:59 UTC. It had a transaction in the hour after midnight. 12 transactions read.'), meta.html);
+  assert.doesNotMatch(meta.html, /Last trade|traded/);
+  // With nearly every read pool's trade end (90%), a finished day's words.
+  const ended = { ...forced, stats: { ...stats, ends: { pools: 11700, readPools: 13000 } } };
+  assert.equal(tradeEnds(ended), true);
+  assert.match(dayFinding(ended), /1,234 traded in the hour after midnight\.$/);
 });
 
 test('the median reads the same in the page, the images and the meta', () => {

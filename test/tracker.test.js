@@ -11,6 +11,9 @@ import { FileDays } from '../src/days.js';
 import crypto from 'node:crypto';
 import { PUMP_AMM, WSOL, POOL_HEAD_BYTES, b58decode, b58encode, poolAuthority, createRpcPool } from '../src/solana.js';
 import { ataOf, TOKEN_2022, TOKEN_PROGRAM } from '../src/ends.js';
+import { tradeEnds as webTradeEnds, endWords } from '../public/findings.js';
+import { tradeEnds as routeTradeEnds, dayFinding } from '../src/routes.js';
+import { tradeEnds as renderTradeEnds, tokenFacts as imageFacts } from '../src/render/index.js';
 
 const fx = JSON.parse(fs.readFileSync(new URL('./fixtures/pipeline/day-2026-12-06.json', import.meta.url), 'utf8'));
 const accounts = JSON.parse(fs.readFileSync(new URL('./fixtures/pipeline/pumpswap-accounts.json', import.meta.url), 'utf8'));
@@ -905,17 +908,24 @@ test('trade ends: a restart part way reads only the pools left, from the same an
   assert.deepEqual(again.endsTodo('2026-12-06'), []);
 });
 
-test('trade ends: below every read in the RPC queue until 6 h after midnight, then before them', async () => {
+test('trade ends: below every read in the RPC queue until 6 h after midnight, then after the day-end and 20-minute reads only', async () => {
   const rows = births(D6 + 3600, D6 + 3600 + 5 * 60, 60); // 6 pump.fun tokens
+  // Two tokens of 7 Dec: one born 05:39 (its 20-minute read due at 05:59), one born 03:50 and read at
+  // 04:10, not settled (its 2-hour read due at 05:50).
+  const first = { ...rows[0], pool: ADDR(1, 'FP'), mint: ADDR(1, 'FM'), t: D7 + 5 * 3600 + 39 * 60 };
+  const rest = { ...rows[0], pool: ADDR(2, 'FP'), mint: ADDR(2, 'FM'), t: D7 + 3 * 3600 + 50 * 60 };
   const atas = new Map(rows.map((r) => [ataOf(r.pool, r.mint, TOKEN_2022), r]));
-  // The order an RPC pool (solana.js) serves a day's day-end reads and trade ends in.
+  const kind = new Map([...rows.map((r) => [r.pool, 'dayend']), [first.pool, 'first'], [rest.pool, 'rest']]);
+  // The order an RPC pool (solana.js) serves a day's day-end reads, the next day's reads and the trade
+  // ends in.
   const served = async (iso) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-tracker-'));
     const store = new Store(dir);
-    store.addBirths(rows);
+    store.addBirths([...rows, first, rest]);
     store.writeState({ births: { coveredFrom: D6 - 86400, gaps: [] } });
-    // Each token was read 8 h after birth: its day-end read is due.
+    // Each token of 6 Dec was read 8 h after birth: its day-end read is due.
     for (const r of rows) store.addReads('2026-12-06', [{ mint: r.mint, at: r.t + 28800, last: r.t + 5, settled: true }]);
+    store.addReads('2026-12-07', [{ mint: rest.mint, at: rest.t + 1200, last: rest.t + 1100, settled: false }]);
     const order = [];
     let limited = false;
     const fetch = async (url, init) => {
@@ -927,7 +937,7 @@ test('trade ends: below every read in the RPC queue until 6 h after midnight, th
         return { status: 429, ok: false, body: null };
       }
       const r = atas.get(params[0]);
-      order.push(r ? 'ends' : 'read');
+      order.push(r ? 'ends' : kind.get(params[0]));
       const result = r ? [{ signature: `t:${r.pool}`, slot: 1, err: null, blockTime: r.t + 5 }] : [];
       return { status: 200, ok: true, json: async () => ({ jsonrpc: '2.0', id, result }) };
     };
@@ -942,17 +952,18 @@ test('trade ends: below every read in the RPC queue until 6 h after midnight, th
     tracker.pumpEnds();
     await settle(tracker);
     rpc.close();
-    assert.deepEqual([store.ends.size, tracker.counts.tokenReads], [6, 6]);
+    assert.equal(store.ends.size, 6);
     return order.join(' ');
   };
-  const reads = Array(6).fill('read').join(' ');
+  const dayend = Array(6).fill('dayend').join(' ');
   const ends = Array(6).fill('ends').join(' ');
   // 01:05: the day-end reads first; the trade ends wait for them (and for the next day's reads).
-  assert.equal(await served('2026-12-07T01:05:00Z'), `${reads} ${ends}`);
-  // From 06:00, 6 h before the day is finished in any case, the trade ends go first.
+  assert.equal(await served('2026-12-07T01:05:00Z'), `${dayend} ${ends}`);
+  // From 06:00, 6 h before the day is finished in any case, the trade ends go before the 2-hour and
+  // 8-hour reads, but not before the day-end reads or the new tokens' 20-minute reads.
   assert.equal(D7 + ENDS_URGENT_S, at('2026-12-07T06:00:00Z') / 1000);
-  assert.equal(await served('2026-12-07T06:00:00Z'), `${ends} ${reads}`);
-  assert.ok(PRIORITY.endsUrgent < PRIORITY.dayend && PRIORITY.endsUrgent > PRIORITY.check);
+  assert.equal(await served('2026-12-07T06:00:00Z'), `${dayend} first ${ends} rest`);
+  assert.ok(PRIORITY.first < PRIORITY.endsUrgent && PRIORITY.endsUrgent < PRIORITY.rest && PRIORITY.rest < PRIORITY.ends);
 });
 
 test('trade ends: a day finished at 12 h with ends missing records the pools that fell back to their reads; /healthz says so', async () => {
@@ -1034,10 +1045,47 @@ test('trade ends: a day whose ends were never read (the server down until after 
   // Each line runs to its read's last transaction.
   const m = days.get('2026-12-06').model.obj;
   assert.deepEqual([m.complete, m.stats.ends, m.stats.read], [true, { pools: 0, readPools: 3 }, 3]);
+  assert.equal(m.end[0], Math.floor((rows[0].t + 60 - D6) / 6));
+  // So the page, the meta and the images name the newest transaction, not a last trade.
+  for (const f of [webTradeEnds, routeTradeEnds, renderTradeEnds]) assert.equal(f(m), false);
+  assert.equal(endWords(m).last, 'newest transaction');
+  assert.match(dayFinding(m), /0 had a transaction in the hour after midnight\.$/);
+  assert.equal(imageFacts(m, 0)[1].label, 'Newest transaction');
   // No trade ends are read for a finished day.
   tracker.pumpEnds();
   await settle(tracker);
   assert.equal(w.calls.rpc.getSlot, undefined);
+});
+
+test('trade ends: a curve line that counts nothing (no signature with a block time) settles its pool, as an empty one does', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-tracker-'));
+  const [r] = births(D6 + 3600, D6 + 3600, 60);
+  // The curve's token account has one successful signature, without a block time.
+  const sigs = { [ataOf(r.pool, r.mint, TOKEN_2022)]: [{ signature: 'noTime', blockTime: null, err: null }] };
+  const store = new Store(dir);
+  store.addBirths([r]);
+  store.writeState({ births: { coveredFrom: D6 - 86400, gaps: [] } });
+  store.addReads('2026-12-06', [{ mint: r.mint, at: W1 + 10, last: r.t, settled: true }]);
+  const clock = { ms: (W1 + 120) * 1000 };
+  const w = synthWorld(clock, { rows: [r], sigs });
+  const tracker = new Tracker({ store, cg: w.cg, rpc: w.rpc, now: () => clock.ms });
+  tracker.load();
+  tracker.refresh();
+  // 30 looks, 11 s apart.
+  for (let k = 0; k < 30; k++) {
+    tracker.endsAt = 0;
+    tracker.pumpEnds();
+    await settle(tracker);
+    clock.ms += 11_000;
+  }
+  const e = store.ends.get(r.pool);
+  assert.deepEqual([e.via, e.n, !!e.empty], ['vault', 0, false]);
+  const lines = fs.readFileSync(path.join(dir, 'ends', '2026-12-06.jsonl'), 'utf8').trim().split('\n');
+  assert.equal(lines.length, 1, 'read once, not at every look');
+  assert.deepEqual(tracker.endsTodo('2026-12-06'), []);
+  assert.deepEqual(tracker.waitsFor('2026-12-06'), []);
+  // It falls back to the pool's reads, and the record says why.
+  assert.deepEqual(tracker.endsSummary('2026-12-06', { list: true }).fellBack, [[r.pool, r.mint, 'pump-fun', 'empty']]);
 });
 
 test('trade ends: an hour of failed calls from 01:02 delays them by that hour and the next try (at most 60 min)', async () => {

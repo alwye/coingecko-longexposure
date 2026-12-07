@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { LAYOUT, TEXT, skyOf } from '../public/style.js';
 import {
   ATTRIBUTION, afterMidnight, cappedOf, clearCache, dayLong, dayShort, duration, fmtInt, gapsText, hhmm, labelText, medianText, modelKey, ogLayout, placed,
-  posterLayout, renderOg, renderPoster, renderToken, tickerText, tokenFacts, tokenLayout, upTo, windowWords,
+  posterLayout, renderOg, renderPoster, renderToken, tickerText, tokenFacts, tokenLayout, tradeEnds, upTo, windowWords,
 } from '../src/render/index.js';
 import { decodePng } from '../src/render/png.js';
 
@@ -292,6 +292,28 @@ test('a day whose trade ends are not read yet says "newest transaction" on the p
   assert.equal(val(tokenFacts(ended, quiet), 'Last trade'), `${hhmm(m.end[quiet])} UTC`);
 });
 
+test('a day finished without its trade ends says "newest transaction" on the poster, the og and the token image, with no "so far"', () => {
+  // Finished at 12 h with its trade ends still failing: its lines end at each token's newest transaction.
+  const m = { ...full, complete: true, asOf: '2026-12-07T12:00:00Z', stats: { ...full.stats, pastWindowMin: 60, ends: { pools: 0, readPools: 900 } } };
+  assert.equal(tradeEnds(m), false);
+  const poster = posterLayout(m, names);
+  checkLayout(poster);
+  const words = poster.texts.map((t) => t.text).join(' ');
+  assert.match(words, /from its first pool to its newest transaction\./);
+  assert.match(words, new RegExp(`${fmtInt(full.stats.pastMidnight)} had a transaction in the hour after midnight\\.`));
+  assert.doesNotMatch(words, /last trade|traded|so far/);
+  // The og shows the count after midnight when there is no median.
+  assert.match(ogLayout({ ...m, stats: { ...m.stats, medianMin: null } }).texts.map((t) => t.text).join(' '), /had a transaction in the hour after midnight\./);
+  const val = (f, label) => f.find((x) => x.label === label)?.value;
+  const quiet = m.past.findIndex((p, i) => !p && m.end[i] > m.born[i] + 600);
+  assert.equal(val(tokenFacts(m, quiet), 'Newest transaction'), `${hhmm(m.end[quiet])} UTC`);
+  assert.equal(val(tokenFacts(m, quiet), 'Last trade'), undefined);
+  // With nearly every read pool's trade end (90%), a finished day's words.
+  const ended = { ...m, stats: { ...m.stats, ends: { pools: 810, readPools: 900 } } };
+  assert.equal(tradeEnds(ended), true);
+  assert.match(posterLayout(ended, names).texts.map((t) => t.text).join(' '), /from its first pool to its last trade\./);
+});
+
 test('ticker labels: emoji dropped, other scripts and look-alikes shown as the short mint', () => {
   const s = TEXT.posterLabel, mint = '21XeAbCdEfGh1234pump';
   assert.equal(labelText('Blip', mint, s), 'Blip');
@@ -314,7 +336,7 @@ test('token facts name what is measured; floors and the time past midnight show 
   // After midnight, its time unknown: first to last runs to midnight at least.
   let f = tokenFacts(full, past);
   assert.equal(val(f, 'Last trade'), 'after midnight');
-  assert.equal(val(f, 'First to last'), `${duration((14400 - full.born[past]) / 10)}+`);
+  assert.equal(val(f, 'Birth to last trade'), `${duration((14400 - full.born[past]) / 10)}+`);
   assert.equal(val(f, 'Traded for'), undefined);
   // A time in the details changes neither: an in-day one (SPEC 6a), nor a later one (older reads,
   // where the newest signature after midnight can be the burn).
@@ -322,13 +344,13 @@ test('token facts name what is measured; floors and the time past midnight show 
   for (const lastTx of [`${full.day}T23:10:00Z`, '2026-12-07T00:22:00Z']) {
     f = tokenFacts(full, past, { born: new Date(bornS * 1000).toISOString(), lastTx, pools: [] });
     assert.equal(val(f, 'Last trade'), 'after midnight');
-    assert.equal(val(f, 'First to last'), `${duration((14400 - full.born[past]) / 10)}+`);
+    assert.equal(val(f, 'Birth to last trade'), `${duration((14400 - full.born[past]) / 10)}+`);
   }
   // A token that went quiet that day ignores a later time in the details (not activity of the day).
   const quiet = full.past.findIndex((p, i) => !p && full.end[i] > full.born[i] + 600);
   f = tokenFacts(full, quiet, { lastTx: '2026-12-07T03:23:17Z', pools: [] });
   assert.equal(val(f, 'Last trade'), `${hhmm(full.end[quiet])} UTC`);
-  assert.equal(val(f, 'First to last'), duration((full.end[quiet] - full.born[quiet]) / 10));
+  assert.equal(val(f, 'Birth to last trade'), duration((full.end[quiet] - full.born[quiet]) / 10));
   // Transactions: "+" from the model's capped (SPEC 6f), else from the pool reads, else from 1,000 up.
   const small = full.tx.findIndex((t, i) => t > 0 && t < 1000 && full.end[i] >= 0);
   assert.equal(val(tokenFacts(full, small), 'Transactions'), fmtInt(full.tx[small]));

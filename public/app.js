@@ -751,7 +751,7 @@ function setHeader() {
   const w = endWords(m);
   $('sub').textContent = app.today
     ? `Every token born on Solana today, one line each, from its first pool to its ${w.last} read so far.`
-    : `Every token born on Solana on ${dateLong(m.day)}, one line each, from its first pool to its ${w.last}${w.trade ? '' : ' read so far'}.`;
+    : `Every token born on Solana on ${dateLong(m.day)}, one line each, from its first pool to its ${w.last}${w.trade || m.complete !== false ? '' : ' read so far'}.`;
   setTitle();
   const notes = [];
   if (m.mode === 'replay') notes.push('Recorded data');

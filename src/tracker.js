@@ -15,8 +15,10 @@
 //   pool of the day's tokens gets one ends line (ends.js): its last trade before midnight and whether
 //   it traded in that hour. Fee sweeps, fee claims and liquidity moves are not trades. Pump.fun curves
 //   first (one call each), oldest first. They wait below every read in the RPC queue (a read put off
-//   pages back further, an ends read does not) until 6 h after midnight, then go before the reads, so
-//   that they are done before the day is finalized in any case.
+//   pages back further, an ends read does not) until 6 h after midnight, then go before the 2-hour and
+//   8-hour reads, so that they are done before the day is finalized in any case. The day-end reads
+//   and the new tokens' 20-minute reads still go first: the ends keep up to the RPC capacity plus 2
+//   reads in flight, so an ends call is always waiting.
 // - Volume: each pool once, when it is 24 h old (pools/multi, 50 a call).
 // - Days: the model of each day being built is rebuilt every 2 minutes; a day is finalized (files,
 //   poster and og image, then the complete marker) once its day-end reads and its trade ends are done
@@ -48,12 +50,13 @@ export const FINALIZE_LATEST_S = 12 * 3600;
 export const VOLUME_WINDOW_S = 3600;
 // Trade ends are read from this long after the window closes: the block at its close is final then.
 export const ENDS_AFTER_S = 120;
-// From this long after a day's end, its trade ends go before the reads in the RPC queue (endsUrgent):
-// 6 h before the day is finalized in any case, about twice what they take with the lane to themselves
-// (6 Dec 2026: 43,822 pools, about 59,600 calls, 2.8 h at 6 a second).
+// From this long after a day's end, its trade ends go before the 2-hour and 8-hour reads in the RPC
+// queue (endsUrgent): 6 h before the day is finalized in any case, about twice what they take with the
+// lane to themselves (6 Dec 2026: 43,822 pools, about 59,600 calls, 2.8 h at 6 a second).
 export const ENDS_URGENT_S = 6 * 3600;
-// RPC queue order, lowest first.
-export const PRIORITY = { check: 0, endsUrgent: 0.5, dayend: 1, first: 2, rest: 3, ends: 4 };
+// RPC queue order, lowest first. Urgent ends wait for the day-end and 20-minute reads: a 20-minute
+// read put off pages back further, and a busy token can reach the page cap and keep a floor.
+export const PRIORITY = { check: 0, dayend: 1, first: 2, endsUrgent: 2.5, rest: 3, ends: 4 };
 const CLASS_RANK = Object.fromEntries(CLASSES.map((c, i) => [c, i]));
 const CHECK_TRIES = 3;
 // Window signatures checked for the burn, at most, per token read.
@@ -111,9 +114,13 @@ export function addGap(gaps, gap) {
   return out.map((o) => o.gap);
 }
 
-// An ends line settles its pool when the model can use it, or when it found the curve's token account
-// never used (empty: reading it again says the same). A line made for another mint settles nothing.
-const endsSettled = (e, mint) => !!e && (e.mint == null || e.mint === mint) && (usableEnds(e) || e.empty === true);
+// A curve line that counts nothing: no successful signature on the curve's token account (empty), or
+// none with a block time before the anchor (n 0). The pool falls back to its reads.
+const blankEnds = (e) => e.empty === true || (e.via === 'vault' && e.n === 0 && !e.error);
+// An ends line settles its pool when the model can use it, or when it is blank (reading it again says
+// the same, and a pool read again at every look would hold the day until 12 h). A line made for
+// another mint settles nothing.
+const endsSettled = (e, mint) => !!e && (e.mint == null || e.mint === mint) && (usableEnds(e) || blankEnds(e));
 
 export class Tracker {
   constructor({ store, cg, rpc, images = null, days = null, now = Date.now, log = quietLog, backfillMaxPages = 0 }) {
@@ -544,8 +551,8 @@ export class Tracker {
   // with a line the model uses (lines; of them, lastUnknown and pastUnknown left the last trade or the
   // hour after midnight to the read), and the pools without one, whose lines run to their reads' last
   // transaction: an empty line (a curve's token account with no successful signature: never used, or
-  // older than the node keeps), a read that failed, or none read yet (unread). With list, fellBack:
-  // [pool, mint, dex, why] for each of those.
+  // older than the node keeps; or none with a block time), a read that failed, or none read yet
+  // (unread). With list, fellBack: [pool, mint, dex, why] for each of those.
   endsSummary(day, { list = false } = {}) {
     const w1 = dayStart(day) + DAY_S + WINDOW_S;
     const out = { pools: 0, lines: 0, lastUnknown: 0, pastUnknown: 0, empty: 0, failed: 0, unread: 0 };
@@ -563,7 +570,7 @@ export class Tracker {
           if (e.pastKnown === false) out.pastUnknown++;
           continue;
         }
-        const why = own && e.empty === true ? 'empty' : this.endsFails.has(p.pool) || (own && e.error) ? 'failed' : 'unread';
+        const why = own && blankEnds(e) ? 'empty' : this.endsFails.has(p.pool) || (own && e.error) ? 'failed' : 'unread';
         out[why]++;
         if (list) fellBack.push([p.pool, t.mint, p.dex ?? null, why]);
       }
@@ -572,7 +579,7 @@ export class Tracker {
   }
 
   // The RPC queue place of a day's trade ends: below every read until ENDS_URGENT_S after the day's
-  // end, then before them.
+  // end, then before the 2-hour and 8-hour reads (after the day-end and 20-minute reads).
   endsPriority(day, nowS) {
     return nowS >= dayStart(day) + DAY_S + ENDS_URGENT_S ? PRIORITY.endsUrgent : PRIORITY.ends;
   }

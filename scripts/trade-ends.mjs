@@ -9,9 +9,12 @@
 // again; the others are (the last line for a pool wins). A pool whose read fails gets no line: run
 // again to retry it. --pools reads only these pools, --max at most N of them (pump.fun first).
 // On Solana (--rpc, else SOLANA_RPC_URL, else publicnode): getSignaturesForAddress, getBlockTime,
-// getSlot and getBlock go in JSON-RPC batches of --batch (default 10) at --rate calls a second
-// (default 20); getTransaction goes one request at a time (publicnode answers a batch of them with
-// HTTP 429) at --tx-rate a second (default 5). On a 429 the rate drops and calls pause 2 s.
+// getSlot and getBlock go in JSON-RPC batches of --batch (default 2) at --rate calls a second
+// (default 2); getTransaction goes one request at a time (publicnode answers a batch of them with
+// HTTP 429) at --tx-rate a second (default 1). That is 3 calls a second in all: publicnode allows
+// about 9 to 10 a second an IP and counts each call of a batch, and a live server on the same
+// machine reads at 6 a second. Raise the rates only on another RPC. On a 429 the rate drops and
+// calls pause 2 s.
 // The anchor (the first block at or after 01:00 UTC the day after) is searched once; --anchor-slot,
 // or the anchorSlot of the lines already in --out, skips the search.
 import fs from 'node:fs';
@@ -24,6 +27,8 @@ import { redact, secretsFor } from '../src/log.js';
 import { DAY_S, dayStart, iso, sleep as realSleep } from '../src/util.js';
 
 export const PUBLICNODE = 'https://solana-rpc.publicnode.com';
+// The default rates: 3 calls a second in all, beside a live server on publicnode.
+export const DEFAULTS = Object.freeze({ rate: 2, txRate: 1, batch: 2 });
 const VAULT_WORKERS = 48;
 const TAIL_WORKERS = 12;
 
@@ -35,7 +40,7 @@ const limited = (err) => err?.code === 429 || err?.code === -32429 || /rate.?lim
 // fifth and pauses both lanes for pauseMs, then the call is tried again; network and 5xx errors are
 // tried again too, `maxTries` times in all. A JSON-RPC error rejects the call with its message.
 // The rate climbs back to its start value after a run of clean batches.
-export function createCall({ url, rate = 20, txRate = 5, batch = 10, inFlight = 4, maxTries = 8, pauseMs = 2000, timeoutMs = 60000, fetch = globalThis.fetch, sleep = realSleep, now = Date.now } = {}) {
+export function createCall({ url, rate = DEFAULTS.rate, txRate = DEFAULTS.txRate, batch = DEFAULTS.batch, inFlight = 4, maxTries = 8, pauseMs = 2000, timeoutMs = 60000, fetch = globalThis.fetch, sleep = realSleep, now = Date.now } = {}) {
   const hidden = secretsFor({ rpcUrls: [url] });
   const clean = (s) => redact(String(s), hidden);
   const stats = { batches: 0, calls: 0, tx: 0, http429: 0, errors: 0 };
@@ -266,9 +271,9 @@ function parseArgs(argv) {
     day: opt('--day'),
     out: opt('--out'),
     rpc: opt('--rpc', process.env.SOLANA_RPC_URL || PUBLICNODE),
-    rate: num('--rate', 20),
-    txRate: num('--tx-rate', 5),
-    batch: Math.floor(num('--batch', 10)),
+    rate: num('--rate', DEFAULTS.rate),
+    txRate: num('--tx-rate', DEFAULTS.txRate),
+    batch: Math.floor(num('--batch', DEFAULTS.batch)),
     checks: Math.floor(num('--checks', TAIL_CHECKS)),
     anchorSlot: opt('--anchor-slot') === null ? null : Math.floor(num('--anchor-slot')),
     pools: opt('--pools') === null ? null : new Set(opt('--pools').split(',').map((s) => s.trim()).filter(Boolean)),
