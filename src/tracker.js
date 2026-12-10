@@ -594,11 +594,18 @@ export class Tracker {
 
   // The anchor of a day's ends: the first block at or after its window's close, read once and kept in
   // memory (read again after a restart). null while it is read, and after a failure until its retry.
+  // Its few calls are queued at endsUrgent from the start: a call waits at the place it was queued at,
+  // and at PRIORITY.ends one could wait behind the reads until the day was finalized without its ends
+  // (9 Dec 2026: no failure, so no retry either).
   anchorFor(day, nowS) {
     const a = this.anchors.get(day);
     if (a) return a;
     if (this.stopping || this.anchorJobs.has(day) || (this.anchorRetry.get(day)?.at ?? 0) > nowS) return null;
-    const p = anchorAt(this.endsCallFor(day), dayStart(day) + DAY_S + WINDOW_S, { priority: PRIORITY.ends })
+    const call = (method, params, opts) => {
+      this.counts.endsRpcCalls++;
+      return this.rpc.call(method, params, { ...opts, priority: PRIORITY.endsUrgent });
+    };
+    const p = anchorAt(call, dayStart(day) + DAY_S + WINDOW_S, { priority: PRIORITY.endsUrgent })
       .then((anchor) => {
         this.anchors.set(day, anchor);
         this.anchorRetry.delete(day);

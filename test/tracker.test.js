@@ -727,10 +727,13 @@ test('trade ends: fee sweeps and fee claims do not end a line; the finished day 
   assert.equal(w.calls.rpc.getTransaction, 3);
   assert.equal(a.anchorSlot, slotAt(W1));
   assert.equal(b.at, at('2026-12-07T01:02:00Z') / 1000);
-  // Ends calls wait below every read in the RPC queue.
-  for (const method of ['getSlot', 'getBlockTime', 'getBlock', 'getTransaction']) assert.deepEqual([...w.calls.priority[method]], [PRIORITY.ends], method);
+  // Ends calls wait below every read in the RPC queue; the anchor's few calls go before the 2-hour
+  // and 8-hour reads, so that reads cannot hold them back until the day is finalized.
+  for (const method of ['getSlot', 'getBlockTime', 'getBlock']) assert.deepEqual([...w.calls.priority[method]], [PRIORITY.endsUrgent], method);
+  assert.deepEqual([...w.calls.priority.getTransaction], [PRIORITY.ends]);
   assert.deepEqual([...w.calls.priority.getSignaturesForAddress].sort(), [PRIORITY.dayend, PRIORITY.first, PRIORITY.rest, PRIORITY.ends].sort());
   assert.ok(PRIORITY.ends > Math.max(PRIORITY.check, PRIORITY.dayend, PRIORITY.first, PRIORITY.rest));
+  assert.ok(PRIORITY.endsUrgent < PRIORITY.rest);
   assert.equal(tracker.counts.ends, 2);
   assert.equal(tracker.counts.endsRpcCalls, w.calls.rpc.getSlot + w.calls.rpc.getBlockTime + w.calls.rpc.getBlock + 3 + 2);
 

@@ -92,6 +92,10 @@ export function decodePool(b) {
 const TIMEOUT_MS = 20_000;
 const PAUSE_429_MS = 3_000;
 const PAUSE_ERROR_MS = 1_000;
+// A 403 with no JSON-RPC error in it is a block page, not a refusal of the call (publicnode, 10 Dec
+// 2026: Cloudflare's "Sorry, you have been blocked" for every call). The lane waits this long before
+// its next call, so a blocked lane sends a few calls a minute and goes on by itself once it is let in.
+const PAUSE_BLOCKED_MS = 60_000;
 const MAX_TRIES = 4;
 
 // fetch refuses a URL with a user or password in it: they go in an Authorization header instead.
@@ -115,8 +119,9 @@ const looksLimited = (e) => e.code === 429 || e.code === -32429 || /rate.?limit|
 // JSON-RPC over lanes, one lane per URL, each paced at its own rate (requests a second) with a few
 // calls in flight. One shared queue, lowest priority number first, then first come. On HTTP 429 the
 // lane pauses 3 s and the call goes back in the queue to be tried again later, at most 4 tries in
-// all; 5xx and network errors are tried again the same way. JSON-RPC errors are not.
-export function createRpcPool({ urls, rates, fetch = null, now = Date.now, timeoutMs = TIMEOUT_MS, maxTries = MAX_TRIES, pause429Ms = PAUSE_429_MS } = {}) {
+// all; 5xx and network errors are tried again the same way, and a block page (PAUSE_BLOCKED_MS)
+// after a longer pause. JSON-RPC errors are not.
+export function createRpcPool({ urls, rates, fetch = null, now = Date.now, timeoutMs = TIMEOUT_MS, maxTries = MAX_TRIES, pause429Ms = PAUSE_429_MS, pauseBlockedMs = PAUSE_BLOCKED_MS } = {}) {
   if (!Array.isArray(urls) || !urls.length) throw new Error('no Solana RPC URL');
   const hidden = secretsFor({ rpcUrls: urls });
   const clean = (s) => redact(String(s), hidden);
@@ -129,7 +134,7 @@ export function createRpcPool({ urls, rates, fetch = null, now = Date.now, timeo
     return {
       host, href, rate, headers: { 'content-type': 'application/json', ...(auth ? { authorization: auth } : {}) },
       gapMs: 1000 / rate, maxInFlight: Math.max(1, Math.ceil(rate)), active: 0, nextStart: 0, pausedUntil: 0,
-      requests: 0, ok: 0, http429: 0, errors: 0, lastError: null, lastErrorAt: null,
+      requests: 0, ok: 0, http429: 0, blocked: 0, errors: 0, lastError: null, lastErrorAt: null,
     };
   });
   let timer = null;
@@ -205,6 +210,7 @@ export function createRpcPool({ urls, rates, fetch = null, now = Date.now, timeo
       } catch {
         detail = '';
       }
+      if (res.status === 403 && !detail) throw rpcError(`rpc ${method} HTTP 403 (blocked)`, { status: 403, blocked: true, retry: true });
       throw rpcError(`rpc ${method} HTTP ${res.status}${detail ? `: ${clean(detail)}` : ''}`, { status: res.status, retry: res.status >= 500, detail: clean(detail) });
     }
     let body;
@@ -234,6 +240,9 @@ export function createRpcPool({ urls, rates, fetch = null, now = Date.now, timeo
       if (e.limited) {
         L.http429++;
         L.pausedUntil = now() + pause429Ms;
+      } else if (e.blocked) {
+        L.blocked++;
+        L.pausedUntil = Math.max(L.pausedUntil, now() + pauseBlockedMs);
       } else {
         L.errors++;
         if (e.retry) L.pausedUntil = Math.max(L.pausedUntil, now() + PAUSE_ERROR_MS);
@@ -263,7 +272,7 @@ export function createRpcPool({ urls, rates, fetch = null, now = Date.now, timeo
       return {
         queued: queue.length,
         lanes: lanes.map((L) => ({
-          host: clean(L.host), rate: L.rate, inFlight: L.active, requests: L.requests, ok: L.ok, http429: L.http429, errors: L.errors,
+          host: clean(L.host), rate: L.rate, inFlight: L.active, requests: L.requests, ok: L.ok, http429: L.http429, blocked: L.blocked, errors: L.errors,
           pausedUntil: L.pausedUntil > now() ? L.pausedUntil : null, lastError: L.lastError, lastErrorAt: L.lastErrorAt,
         })),
       };

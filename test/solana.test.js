@@ -50,6 +50,30 @@ test('rpc pool: 429 pauses the lane 3 s and the call is tried again later', asyn
   pool.close();
 });
 
+test('rpc pool: a 403 block page pauses the lane a minute; a 403 with a JSON-RPC error is not retried', async () => {
+  let t = 2_000_000;
+  const page = '<!DOCTYPE html><title>Attention Required! | Cloudflare</title><h1>Sorry, you have been blocked</h1>';
+  const fetch = fakeFetch((url, body, n) => {
+    if (body.method === 'getMultipleAccounts') return { status: 403, body: { jsonrpc: '2.0', id: body.id, error: { code: -32602, message: 'A maximum of 10 accounts is allowed.' } } };
+    return n === 1 ? { status: 403, body: page } : { body: { jsonrpc: '2.0', id: body.id, result: 'ok' } };
+  });
+  const pool = createRpcPool({ urls: ['https://a.example', 'https://b.example'], rates: [100, 100], fetch, now: () => t, pauseBlockedMs: 60_000 });
+  assert.equal(await pool.call('getSlot', []), 'ok');
+  let s = pool.stats();
+  assert.deepEqual([s.lanes[0].blocked, s.lanes[0].errors, s.lanes[0].pausedUntil], [1, 0, 2_000_000 + 60_000]);
+  assert.match(s.lanes[0].lastError, /HTTP 403 \(blocked\)/);
+  // The blocked lane waits; the second try went to the other lane.
+  assert.equal(fetch.calls[1].url, 'https://b.example');
+  // A refusal the node explains is not a block: no pause, no retry (on the other lane, which is
+  // free again a second later; the first stays paused).
+  t += 1000;
+  await assert.rejects(pool.call('getMultipleAccounts', [[]]), /A maximum of 10 accounts/);
+  s = pool.stats();
+  assert.equal(s.lanes[0].blocked + s.lanes[1].blocked, 1);
+  assert.equal(fetch.calls.length, 3);
+  pool.close();
+});
+
 test('rpc pool: at most 4 tries, then the call fails', async () => {
   const fetch = fakeFetch(() => ({ status: 429, body: '{}' }));
   const pool = createRpcPool({ urls: ['https://a.example'], rates: [1000], fetch, pause429Ms: 1 });
