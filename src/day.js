@@ -5,8 +5,8 @@ import { mergeReads, WINDOW_S } from './reads.js';
 import { usableEnds } from './ends.js';
 import { DAY_S, dayStart, iso, median, round1 } from './util.js';
 
-export const ATTRIBUTION = 'Data by Coingecko API';
-export const ATTRIBUTION_URL = 'https://www.coingecko.com/en/api';
+export const ATTRIBUTION = 'Powered by Coingecko API';
+export const ATTRIBUTION_URL = 'https://www.coingecko.com/en/api/';
 export const SURVIVAL_T = [1, 5, 15, 30, 60, 120, 240, 480];
 // While a day is in progress (before its midnight) the survival chart stops at this age (minutes).
 export const OPEN_AGE_MAX = 60;

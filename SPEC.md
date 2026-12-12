@@ -66,7 +66,7 @@ Reuse patterns from `../tollbooth` by copying code: `src/solana.js` (lanes, b58,
 - Node 22.4 or later, ESM, **no npm dependencies**, no build step. Tests: `node --test 'test/*.test.js'`, no network, small real fixtures with a `_source` field.
 - The Coingecko key is `COINGECKO_API_KEY`, loaded from `ENV_FILE` (default `.env`). Never print, log or copy it. It goes only in the `x-cg-pro-api-key` header. Never send it to the browser. All Coingecko calls are server-side. Base URL `https://pro-api.coingecko.com/api/v3`.
 - Every Coingecko HTTP attempt costs a credit (errors and retries too). Count calls per endpoint in `usage.json`; daily cap `CG_DAILY_CAP` (default 6000).
-- Attribution: "Data by Coingecko API", linked to https://www.coingecko.com/en/api, on every page that shows data and inside every image the server makes. Every JSON body starts with `attribution`, `attributionUrl` and `mode` (`live` or `replay`).
+- Attribution: "Powered by Coingecko API", linked to https://www.coingecko.com/en/api/, on every page that shows data and inside every image the server makes. Every JSON body starts with `attribution`, `attributionUrl` and `mode` (`live` or `replay`).
 - Copy: short plain sentences that say what the chain shows. No advice or verdict words (safe, buy, sell, avoid, scam, rug, profit, moon, dead). Use "went quiet" for a token with no more transactions.
 - Solana RPC: lanes from `SOLANA_RPC_URLS` (comma-separated, default `https://solana-rpc.publicnode.com,https://api.mainnet-beta.solana.com`) with per-lane rates from `SOLANA_RPC_RATES` (default `6,1.5` requests a second). On HTTP 429, pause that lane 3 s and retry the item later (at most 4 tries). Every `getTransaction` (if any) uses `maxSupportedTransactionVersion: 1`. Do not use `getTokenLargestAccounts`.
 - Plain, crafted visuals: no emoji, no glass cards, no stock gradients, no template look. The photograph is the product.
@@ -123,8 +123,8 @@ Built from tokens + reads for one day. Minutes are counted from 00:00 UTC of the
 `/api/day/:day` body:
 ```json
 {
-  "attribution": "Data by Coingecko API",
-  "attributionUrl": "https://www.coingecko.com/en/api",
+  "attribution": "Powered by Coingecko API",
+  "attributionUrl": "https://www.coingecko.com/en/api/",
   "mode": "live",
   "day": "2026-12-06",
   "complete": true,
@@ -170,7 +170,7 @@ Port `film.mjs` and the `exposure` style of `render.mjs` from the prototype. One
 These constants will be tuned after the full 6 Dec render; keep them in `style.js` only.
 
 Images:
-- `poster.png` 2400x3000: the circle; hour labels 00:00, 06:00, 12:00, 18:00 outside it; header "LONG EXPOSURE" and "SOLANA · 6 DECEMBER 2026 · 00:00–24:00 UTC"; under the circle the finding in a serif ("40,798 tokens were born on Solana on 6 December 2026."), a second line with the median and the count still trading after midnight, a colour key, one line on how to read it, and "Data by Coingecko API · Transactions read on Solana". Labels for the 5 busiest trails (ticker, small, beside the trail end).
+- `poster.png` 2400x3000: the circle; hour labels 00:00, 06:00, 12:00, 18:00 outside it; header "LONG EXPOSURE" and "SOLANA · 6 DECEMBER 2026 · 00:00–24:00 UTC"; under the circle the finding in a serif ("40,798 tokens were born on Solana on 6 December 2026."), a second line with the median and the count still trading after midnight, a colour key, one line on how to read it, and "Powered by Coingecko API · Transactions read on Solana". Labels for the 5 busiest trails (ticker, small, beside the trail end).
 - `og.png` 1200x630: the circle on the left (full height), on the right the date, the big number and one finding, and the attribution. Must read well at 600x315.
 - Token image `/img/t/:mint.png` 1200x630: the day's photograph dimmed to 25%, the token's trail drawn bright with its head, ticker and facts (born, last transaction, minutes it traded, transactions), attribution. Rendered on demand, cached on disk.
 - Text: no font engine exists in Node. Bundle two OFL fonts (`Newsreader` for serif, `Hanken Grotesk` for sans; from github.com/google/fonts, keep their OFL.txt) and generate glyph atlases once with headless Chrome (`scripts/make-atlas.mjs`, Chrome at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`): printable ASCII plus `· – — → ° ×`, at the sizes the layouts use, saved as PNG (alpha mask) + metrics JSON in `assets/atlas/`. `src/render/text.js` lays out and blits glyphs (with kerning-free advance widths) into the final RGB image. Commit the atlases; the server never needs Chrome.
@@ -200,7 +200,7 @@ The page is the photograph. Full-bleed near-black, the circle as large as the vi
 5. **Findings, below the photograph.** Three big numbers with one plain sentence each (born; half went quiet within N minutes; still trading after midnight), then a survival chart (share still trading by age, log time axis, one line per group, same colours as the trails), and a small table by group (born, median minutes, quiet within an hour, after midnight, moved to PumpSwap). Every number comes from `stats`.
 6. **Days.** Previous and next day, `/today` (live: the photograph so far, refreshed every 2 minutes, with a line saying trails extend as tokens are read), and the archive list.
 7. **About.** How it is made, in plain words: births from Coingecko `new_pools`, reads on Solana, the read schedule and what "went quiet" means, what is left out (listed coins, migrations of older tokens, tokens older than the day) and the known limits.
-8. Footer on every page: "Data by Coingecko API" (linked) and "Transactions read on Solana".
+8. Footer on every page: "Powered by Coingecko API" (linked) and "Transactions read on Solana".
 9. Mobile: the circle fits the width; controls stack; the time-lapse still runs (lower resolution if needed).
 
 ## Replay (no key, no network)

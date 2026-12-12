@@ -36,13 +36,13 @@ test('widths: advances, tracking, kerning and ligature clusters', () => {
 
 test('alignment: left, centre and right anchor the same line', () => {
   const s = TEXT.sideCredit;
-  const l = textBox('Data by Coingecko API', s, 500, 100, 'left');
-  const c = textBox('Data by Coingecko API', s, 500, 100, 'center');
-  const r = textBox('Data by Coingecko API', s, 500, 100, 'right');
+  const l = textBox('Powered by Coingecko API', s, 500, 100, 'left');
+  const c = textBox('Powered by Coingecko API', s, 500, 100, 'center');
+  const r = textBox('Powered by Coingecko API', s, 500, 100, 'right');
   near(l.left, 500);
   near(c.left + c.w / 2, 500);
   near(r.right, 500);
-  near(l.w, measure('Data by Coingecko API', s));
+  near(l.w, measure('Powered by Coingecko API', s));
   assert.ok(l.top < 100 && l.bottom > 100);
 });
 
@@ -73,7 +73,7 @@ test('supports: ASCII and the extra marks yes, other scripts no', () => {
 test('drawText blends only inside its box and is deterministic', () => {
   const w = 400, h = 120;
   const mk = () => ({ w, h, rgb: Buffer.alloc(w * h * 3, 10) });
-  const box = textBox('Data by Coingecko API', TEXT.sideCredit, 20, 70);
+  const box = textBox('Powered by Coingecko API', TEXT.sideCredit, 20, 70);
   const a = mk(), b = mk();
   drawText(a, box);
   drawText(b, box);

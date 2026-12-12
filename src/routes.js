@@ -231,7 +231,7 @@ export function injectMeta(shell, meta) {
   return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, () => `${meta.html}\n</head>`) : `${meta.html}\n${html}`;
 }
 
-const FALLBACK_SHELL = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Long Exposure</title></head><body><p>Long Exposure. The page is not installed; the data is at <a href="/api/days">/api/days</a>.</p><p><a href="https://www.coingecko.com/en/api">Data by Coingecko API</a> · Transactions read on Solana</p></body></html>';
+const FALLBACK_SHELL = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Long Exposure</title></head><body><p>Long Exposure. The page is not installed; the data is at <a href="/api/days">/api/days</a>.</p><p><a href="https://www.coingecko.com/en/api/">Powered by Coingecko API</a> · Transactions read on Solana</p></body></html>';
 
 export function createHandler(ctx) {
   const json = (req, res, status, body, opts) => send(req, res, status, JSON_TYPE, JSON.stringify({ ...head(ctx.mode), ...body, ...head(ctx.mode) }), opts);

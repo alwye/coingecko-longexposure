@@ -1,6 +1,6 @@
 # Long Exposure
 
-Every token born on Solana in one UTC day, drawn as one long-exposure photograph. Each token is a line of light around a 24-hour circle, from its first pool to its last trade of the day, brighter where it traded more. Births come from the Coingecko API; every pool's transactions and last trade are read on Solana. [Data by Coingecko API](https://www.coingecko.com/en/api)
+Every token born on Solana in one UTC day, drawn as one long-exposure photograph. Each token is a line of light around a 24-hour circle, from its first pool to its last trade of the day, brighter where it traded more. Births come from the Coingecko API; every pool's transactions and last trade are read on Solana. [Powered by Coingecko API](https://www.coingecko.com/en/api/)
 
 It is for people who launch, trade or write about Solana tokens, and for anyone curious what a day of launches looks like: how many tokens are born, and how soon most of them stop trading.
 
@@ -152,7 +152,7 @@ A token's card on a phone: ARK, born 05:16 UTC, last trade 05:17 UTC (under a mi
 
 Without WebGL2 and float render targets the page draws with Canvas2D (`?renderer=2d` forces it). With reduced motion, or `?still`, it opens on the finished photograph.
 
-**Server images.** The server draws the poster (2400 x 3000), the share card (1200 x 630) and a card for each token (1200 x 630: the day dimmed, the token lit) with the same film, in worker threads. The 6 Dec poster takes 2.8 seconds on an Apple M4 Pro. Text comes from glyph atlases of Newsreader and Hanken Grotesk, made once with headless Chrome (`scripts/make-atlas.mjs`), so the server needs no browser and no image library. PNGs are encoded with `node:zlib`. Every image carries "Data by Coingecko API".
+**Server images.** The server draws the poster (2400 x 3000), the share card (1200 x 630) and a card for each token (1200 x 630: the day dimmed, the token lit) with the same film, in worker threads. The 6 Dec poster takes 2.8 seconds on an Apple M4 Pro. Text comes from glyph atlases of Newsreader and Hanken Grotesk, made once with headless Chrome (`scripts/make-atlas.mjs`), so the server needs no browser and no image library. PNGs are encoded with `node:zlib`. Every image carries "Powered by Coingecko API".
 
 ## What is left out
 
@@ -202,7 +202,7 @@ curl -s -o poster.png http://127.0.0.1:3000/img/2026-12-06.png
 - Pages: `/`, `/d/YYYY-MM-DD`, `/t/<mint>`, `/today` and `/about`. Day and token pages carry `og:` and X card tags, so a shared link shows the share card or the token card.
 - `/healthz` (calls and credits per endpoint, RPC lanes with their 429 and block-page counts, the last poll, the read backlog by class, the trade ends, the days) and `/livez`. Live, `tracker.ends` has the pools still without a trade end by day (`backlog`), `inFlight`, `waiting` (to be tried again), each day's anchor block (`anchors`), `lastFailure`, and in `days`, from 01:02 UTC the next day, each day's counts: `pools`, `lines` (pools with a line the model uses; of them, `lastUnknown` and `pastUnknown` left the last trade or the hour after midnight to the read), `empty`, `failed`, `unread` and `complete` (with `forced` when the day was finished at 12:00 UTC with something still due). `tracker.reads` counts `ends`, `endsFailures` and `endsRpcCalls`. A finished day's pools that fell back to their reads are listed in `ends/YYYY-MM-DD.fallback.json` in the data folder.
 
-Every JSON body starts with `attribution` ("Data by Coingecko API"), `attributionUrl` (https://www.coingecko.com/en/api) and `mode` (`live` or `replay`). Day files carry an ETag and are gzipped when the client accepts it. Show the attribution wherever you show this data.
+Every JSON body starts with `attribution` ("Powered by Coingecko API"), `attributionUrl` (https://www.coingecko.com/en/api/) and `mode` (`live` or `replay`). Day files carry an ETag and are gzipped when the client accepts it. Show the attribution wherever you show this data.
 
 ## Tests
 

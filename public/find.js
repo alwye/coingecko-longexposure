@@ -2,7 +2,7 @@
 import * as S from './style.js';
 import { fmtInt, fmtUsd, hhmm, dateLong, dayOver, afterMidnight, pastOf, cappedOf, countText, tickerLine, endWords, GROUP_LABEL } from './findings.js';
 
-export const ATTRIBUTION = Object.freeze({ text: 'Data by Coingecko API', href: 'https://www.coingecko.com/en/api' });
+export const ATTRIBUTION = Object.freeze({ text: 'Powered by Coingecko API', href: 'https://www.coingecko.com/en/api/' });
 
 const TAU = Math.PI * 2;
 const DAY = S.MINUTES_PER_DAY;

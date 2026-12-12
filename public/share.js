@@ -204,7 +204,7 @@ function drawFrame(ctx, src, st) {
   }
   ctx.fillStyle = `${SOFT}${0.5 * o})`;
   ctx.font = `500 15px ${SANS}`;
-  tracked(ctx, 'Data by Coingecko API  ·  Transactions read on Solana', W / 2, 1326, 0.08, 'center');
+  tracked(ctx, 'Powered by Coingecko API  ·  Transactions read on Solana', W / 2, 1326, 0.08, 'center');
 }
 
 /**

@@ -72,8 +72,8 @@ test.after(() => {
 
 const assertHead = (body) => {
   assert.deepEqual(Object.keys(body).slice(0, 3), ['attribution', 'attributionUrl', 'mode']);
-  assert.equal(body.attribution, 'Data by Coingecko API');
-  assert.equal(body.attributionUrl, 'https://www.coingecko.com/en/api');
+  assert.equal(body.attribution, 'Powered by Coingecko API');
+  assert.equal(body.attributionUrl, 'https://www.coingecko.com/en/api/');
   assert.equal(body.mode, 'replay');
 };
 

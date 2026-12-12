@@ -172,7 +172,7 @@ test('text styles and atlas characters', () => {
     assert.ok(Number.isInteger(s.size) && s.size > 0, name);
     assert.match(s.hex, /^#[0-9a-f]{6}$/i, name);
   }
-  for (const ch of 'Data by Coingecko API · 00:00–24:00 → °×') assert.ok(ATLAS_CHARS.includes(ch), ch);
+  for (const ch of 'Powered by Coingecko API · 00:00–24:00 → °×') assert.ok(ATLAS_CHARS.includes(ch), ch);
   assert.equal(venueName('pump-fun'), 'pump.fun');
   assert.equal(venueName('something-new'), 'something-new');
 });

@@ -9,8 +9,8 @@ import { developDay, developToken, finishImage } from './exposure.js';
 import { encodePng } from './png.js';
 import { atlasFor, balance, drawText, lineHeight, measure, supports, textBox, wrap } from './text.js';
 
-export const ATTRIBUTION = 'Data by Coingecko API';
-export const CREDIT = 'Data by Coingecko API · Transactions read on Solana';
+export const ATTRIBUTION = 'Powered by Coingecko API';
+export const CREDIT = 'Powered by Coingecko API · Transactions read on Solana';
 // How to read the poster; a day whose trade ends are not read yet ends its lines at the newest
 // transaction so far, and a day finished without them at the newest transaction (done).
 const how = (trade, done = false) => `One line per token, from its first pool to its ${trade ? 'last trade' : done ? 'newest transaction' : 'newest transaction so far'}. One turn is 24 hours, clockwise from the top. Brighter means more transactions, counted in five-minute steps.`;

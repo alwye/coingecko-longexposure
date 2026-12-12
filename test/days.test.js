@@ -15,7 +15,7 @@ test('served bodies start with attribution, attributionUrl and mode', () => {
   const s = served({ mode: 'live', day: DAY, attribution: 'x', n: 1 }, 'replay');
   assert.deepEqual(Object.keys(s.obj), ['attribution', 'attributionUrl', 'mode', 'day', 'n']);
   assert.equal(s.obj.mode, 'replay');
-  assert.equal(s.obj.attribution, 'Data by Coingecko API');
+  assert.equal(s.obj.attribution, 'Powered by Coingecko API');
   assert.match(s.etag, /^"[A-Za-z0-9_-]{22}"$/);
   assert.equal(served({ day: DAY }, 'replay').etag, served({ day: DAY }, 'replay').etag);
 });
