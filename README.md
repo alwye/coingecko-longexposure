@@ -27,6 +27,28 @@ From `/api/day/2026-12-06` in the replay (built 7 Dec 2026 18:46 UTC):
 - 21,182,720 transactions were measured on the day's lines. The busiest tokens: Blip 1,205,222+, LAURA 1,118,486+, Pinu 941,433+, クマ 650,993+, Cockroach 637,254+.
 - Left out: 41 listed coins, 44 pump.fun moves of older tokens and 65 older tokens with a new pool.
 
+### Every day since
+
+Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 12 Dec 2026). That data folder is not in this repo; the replay has 6 December only. 12 December was not finished.
+
+| Day | Born | Half went quiet within (to the last trade) | Traded in the hour after midnight | Pools with a trade end |
+| --- | ---: | ---: | ---: | ---: |
+| 6 Dec ¹ | 40,764 | 2.7 min | 1,559 (3.8%) | 43,810 of 43,831 |
+| 7 Dec ² | 45,165 | 2.1 min | 1,593 (3.5%) | 48,241 of 48,260 |
+| 8 Dec | 47,152 | 2.3 min | 1,655 (3.5%) | 50,243 of 50,257 |
+| 9 Dec ³ | 44,039 | 9.2 min | 1,494 (3.4%) | 30,393 of 46,944 |
+| 10 Dec ⁴ | 45,828 | 2.3 min | 1,496 (3.3%) | 49,471 of 49,476 |
+| 11 Dec | 50,664 | 2.0 min | 1,698 (3.4%) | 54,498 of 54,511 |
+
+1. Read after the day from the prototype's records, with fewer signatures per pool (see [Known limits](#known-limits)). This is the day in `replay/`.
+2. Partly read after the fact: the server first ran at 07:28 UTC on 7 Dec, and was down from 07:50 to 11:57 and from 13:18 to 15:41 UTC.
+3. A bug held the trade ends back (fixed in 53de88c). They were read the next day, when publicnode no longer had the day's first hours, so the lines of the other 16,551 pools end at their newest transaction and the median is longer.
+4. Most pump.fun curves had a transaction between 23:30 and 24:00 UTC that day. It does not change these columns (see [Known limits](#known-limits)).
+
+8, 10 and 11 December were recorded through by this server, 10 December with two restarts of under 5 minutes. Volume in each pool's first 24 hours, from Coingecko `pools/multi`, added up to $1.82B on 7 Dec, $1.95B on 8 Dec, $1.76B on 9 Dec and $1.80B on 10 Dec, read for every pool of those days.
+
+[Powered by Coingecko API](https://www.coingecko.com/en/api/) · transactions read on Solana
+
 ![The findings of 6 December](docs/findings-2026-12-06.jpg)
 
 Below the photograph, 6 December's findings: the two medians, counted to the last transaction and to the last trade, and the share of tokens that still traded at each age, by where they were born.
