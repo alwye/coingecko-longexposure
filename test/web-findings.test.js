@@ -140,13 +140,13 @@ test('after the last trade: the median to the last transaction of any kind next 
   const a = afterTrade(sixth);
   assert.deepEqual(a.tx, { value: '15 min', text: 'Half went quiet within 15 minutes, counted to their last transaction of any kind.' });
   assert.deepEqual(a.trade, { value: '2.7 min', text: 'Half went quiet within 2.7 minutes, counted to their last trade.' });
-  assert.equal(a.text, '26,104 tokens, 64% of those read, had a transaction after their last trade and before midnight. Of 47 such transactions checked on chain, 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. In the hour after midnight, 2,021 tokens had a transaction and 1,559 traded.');
+  assert.equal(a.text, '26,104 tokens, 64% of those read, had a transaction after their last trade and before midnight. In a sample of 47 such transactions from 40 tokens of 6 Dec (checked 7 Dec), 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. The signatures were not kept. In the hour after midnight, 2,021 tokens had a transaction and 1,559 traded.');
   assert.equal(a.note, '');
   // The same median as the headline number above it.
   assert.equal(a.trade.value, headlines(sixth).find((h) => h.id === 'median').value);
-  // What the chain check found adds up; on another day's page it names the day it was made for.
+  // What the chain check found adds up; every day's page names the sample's day and the day it was checked.
   assert.equal(AFTER_CHECK.sweeps + AFTER_CHECK.claims + AFTER_CHECK.withdrawals, AFTER_CHECK.tx);
-  assert.match(afterTrade({ ...sixth, day: '2026-12-07' }).text, / Of 47 such transactions checked on chain for 6 December 2026, 35 were fee sweeps, /);
+  assert.match(afterTrade({ ...sixth, day: '2026-12-07' }).text, / In a sample of 47 such transactions from 40 tokens of 6 Dec \(checked 7 Dec\), 35 were fee sweeps, .* The signatures were not kept\./);
   // Counted, not judged.
   for (const s of [AFTER_LABEL, a.tx.text, a.trade.text, a.text]) {
     assert.doesNotMatch(s, VERDICT);
@@ -176,10 +176,10 @@ test('after the last trade: only for a model with both medians whose lines end a
 
 test('after the last trade: a sentence whose numbers are missing is left out', () => {
   const thin = { day: '2026-12-06', complete: true, stats: { medianMin: 2.7, afterTrade: { medianMinTx: 15 } } };
-  assert.equal(afterTrade(thin).text, 'Of 47 transactions after a last trade checked on chain, 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals.');
+  assert.equal(afterTrade(thin).text, 'In a sample of 47 transactions after a last trade from 40 tokens of 6 Dec (checked 7 Dec), 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. The signatures were not kept.');
   // One token; the window as the model counts it; no more tokens after midnight by transactions: no such sentence.
   const one = { day: '2026-12-06', complete: true, stats: { read: 10, medianMin: 2.7, pastMidnight: 1, pastWindowMin: 50, afterTrade: { tokens: 1, medianMinTx: 15, pastTx: 2 } } };
-  assert.equal(afterTrade(one).text, '1 token, 10% of those read, had a transaction after its last trade and before midnight. Of 47 such transactions checked on chain, 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. In the 50 minutes after midnight, 2 tokens had a transaction and 1 traded.');
+  assert.equal(afterTrade(one).text, '1 token, 10% of those read, had a transaction after its last trade and before midnight. In a sample of 47 such transactions from 40 tokens of 6 Dec (checked 7 Dec), 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. The signatures were not kept. In the 50 minutes after midnight, 2 tokens had a transaction and 1 traded.');
   assert.doesNotMatch(afterTrade({ ...one, stats: { ...one.stats, afterTrade: { tokens: 1, medianMinTx: 15, pastTx: 1 } } }).text, /after midnight/);
 });
 

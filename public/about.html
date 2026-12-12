@@ -43,7 +43,7 @@
       <h2 class="label">What a trade is</h2>
       <p>A trade buys, sells or swaps the token. Fee sweeps, fee claims, liquidity moves, moves to a new pool and the burn described below are not trades.</p>
       <p>A pump.fun curve's own token account is touched only when the token is made, when someone trades on the curve and when the token moves to PumpSwap, so its successful transactions are taken as the curve's trades. For any other pool, the newest transactions are read in full (<code>getTransaction</code>), newest first, and the names of their instructions are checked until one is a trade.</p>
-      <p>For 40 tokens born on 6 December 2026, every successful transaction after their last trade and before midnight was checked on chain, 47 in all: 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. All 35 sweeps were sent by one account, <code class="addr">FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT</code>, at about 8, 23, 38 or 53 minutes past the hour.</p>
+      <p>Transactions after a token's last trade and before midnight were checked on chain once. In a sample of 47 such transactions from 40 tokens of 6 Dec (checked 7 Dec), 35 were fee sweeps, 9 fee claims and 3 liquidity withdrawals. All 35 sweeps were sent by one account, <code class="addr">FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT</code>, at about 8, 23, 38 or 53 minutes past the hour. The signatures were not kept.</p>
     </section>
 
     <section>

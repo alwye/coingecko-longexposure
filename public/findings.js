@@ -297,10 +297,11 @@ export function headlines(model) {
 }
 
 /**
- * What the transactions after a token's last trade were, checked on chain one by one for one day
- * (6 Dec 2026: the successful transactions after the last trade and before midnight of 40 tokens).
+ * What the transactions after a token's last trade were, checked on chain one by one once, on 7 Dec
+ * 2026, for a sample of 6 Dec: the successful transactions after the last trade and before midnight
+ * of 40 tokens (SPEC 8h). The signatures were not kept, and the page says so.
  */
-export const AFTER_CHECK = Object.freeze({ day: '2026-12-06', tx: 47, sweeps: 35, claims: 9, withdrawals: 3 });
+export const AFTER_CHECK = Object.freeze({ day: '2026-12-06', checked: '2026-12-07', tokens: 40, tx: 47, sweeps: 35, claims: 9, withdrawals: 3 });
 
 /**
  * The day counted to each token's last transaction of any kind next to the day counted to its last
@@ -322,7 +323,7 @@ export function afterTrade(model) {
   }
   const c = AFTER_CHECK;
   const such = lines.length ? 'such transactions' : 'transactions after a last trade';
-  lines.push(`Of ${c.tx} ${such} checked on chain${model.day === c.day ? '' : ` for ${dateLong(c.day)}`}, ${c.sweeps} were fee sweeps, ${c.claims} fee claims and ${c.withdrawals} liquidity withdrawals.`);
+  lines.push(`In a sample of ${c.tx} ${such} from ${c.tokens} tokens of ${dateShort(c.day)} (checked ${dateShort(c.checked)}), ${c.sweeps} were fee sweeps, ${c.claims} fee claims and ${c.withdrawals} liquidity withdrawals. The signatures were not kept.`);
   if (isNum(a.pastTx) && isNum(st.pastMidnight) && a.pastTx > st.pastMidnight) {
     lines.push(`${afterMidnight(st).replace(/^./, (ch) => ch.toUpperCase())}, ${fmtInt(a.pastTx)} ${a.pastTx === 1 ? 'token' : 'tokens'} had a transaction and ${fmtInt(st.pastMidnight)} traded.`);
   }
