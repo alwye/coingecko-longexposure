@@ -137,12 +137,12 @@ test('the card says birth to last trade, from the token payload when it is known
 test('the token post carries its own fact and the day\'s count', () => {
   const { m, p } = handDay();
   assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC', detail: { lastTx: '2026-12-06T14:08:30Z', born: '2026-12-06T14:04:00Z' } }),
-    'ALTC: born 14:04 UTC on 6 December 2026, last trade 5 min later. One of 4 tokens born on Solana that day.');
-  assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC' }), 'ALTC: born 14:04 UTC on 6 December 2026, last trade 4 min later. One of 4 tokens born on Solana that day.');
-  assert.equal(tokenPostText(m, p, 1, { sym: 'UBER' }), 'UBER: born 15:00 UTC on 6 December 2026, traded in the hour after midnight. One of 4 tokens born on Solana that day.');
-  assert.equal(tokenPostText(m, p, 2, { mint: '7ctwzVkvoVqb27fsg2qRba73isHKsAnFoHLJNpYBpump' }), '7ctw…pump: born 15:10 UTC on 6 December 2026. One of 4 tokens born on Solana that day.');
+    'ALTC: born 14:04 UTC on 6 December 2026, last trade 5 min later. One of 4 tokens born on Solana that day. Powered by Coingecko API · transactions read on Solana.');
+  assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC' }), 'ALTC: born 14:04 UTC on 6 December 2026, last trade 4 min later. One of 4 tokens born on Solana that day. Powered by Coingecko API · transactions read on Solana.');
+  assert.equal(tokenPostText(m, p, 1, { sym: 'UBER' }), 'UBER: born 15:00 UTC on 6 December 2026, traded in the hour after midnight. One of 4 tokens born on Solana that day. Powered by Coingecko API · transactions read on Solana.');
+  assert.equal(tokenPostText(m, p, 2, { mint: '7ctwzVkvoVqb27fsg2qRba73isHKsAnFoHLJNpYBpump' }), '7ctw…pump: born 15:10 UTC on 6 December 2026. One of 4 tokens born on Solana that day. Powered by Coingecko API.');
   const today = { ...m, complete: false, asOf: '2026-12-06T16:00:00Z' };
-  assert.match(tokenPostText(today, p, 0, { sym: 'ALTC' }), /One of 4 tokens born on Solana that day so far\.$/);
+  assert.match(tokenPostText(today, p, 0, { sym: 'ALTC' }), /One of 4 tokens born on Solana that day so far\. Powered by Coingecko API · transactions read on Solana\.$/);
   for (let i = 0; i < 4; i++) assert.doesNotMatch(tokenPostText(m, p, i, { sym: 'X' }), VERDICT);
   // A long span reads as the card writes it (review: '2.8 hours later' against '2 h 51 min').
   const long = tokenPostText(m, p, 0, { sym: 'ALTC', detail: { lastTx: '2026-12-06T16:55:00Z', born: '2026-12-06T14:04:00Z' } });
@@ -159,8 +159,8 @@ test('a day whose trade ends are not read yet names the newest transaction on th
   assert.deepEqual(cardFacts(m, p, 1, null)[2], ['Newest transaction', 'after midnight']);
   assert.deepEqual(cardFacts(m, p, 2, null).at(-1), ['Newest transaction', 'not read yet']);
   assert.equal(cardNote(m, p, 1), 'Had a transaction in the hour after midnight.');
-  assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC' }), 'ALTC: born 14:04 UTC on 6 December 2026, newest transaction 4 min later. One of 4 tokens born on Solana that day.');
-  assert.equal(tokenPostText(m, p, 1, { sym: 'UBER' }), 'UBER: born 15:00 UTC on 6 December 2026, had a transaction in the hour after midnight. One of 4 tokens born on Solana that day.');
+  assert.equal(tokenPostText(m, p, 0, { sym: 'ALTC' }), 'ALTC: born 14:04 UTC on 6 December 2026, newest transaction 4 min later. One of 4 tokens born on Solana that day. Powered by Coingecko API · transactions read on Solana.');
+  assert.equal(tokenPostText(m, p, 1, { sym: 'UBER' }), 'UBER: born 15:00 UTC on 6 December 2026, had a transaction in the hour after midnight. One of 4 tokens born on Solana that day. Powered by Coingecko API · transactions read on Solana.');
   // Once nearly every read pool has its trade end, the words are the finished day's.
   const { m: read, p: pr } = handDay({ complete: false, asOf: '2026-12-07T01:40:00Z', stats: { ...m.stats, ends: { pools: 3, readPools: 3 } } });
   assert.equal(tipFacts(read, pr, 0)[1], 'last trade 14:08');

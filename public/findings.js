@@ -75,6 +75,16 @@ export function fmtUsd(v) {
 
 export const GROUP_LABEL = Object.freeze({ pump: 'pump.fun', launchpad: 'Other launchpads', direct: 'Pool made directly', all: 'All tokens' });
 
+// ---------------------------------------------------------------- credit (pure)
+
+// Births, tickers, pools and volume come from the Coingecko API; transactions and last trades are read
+// on Solana. A surface with both names both.
+export const ATTRIBUTION = Object.freeze({ text: 'Powered by Coingecko API', href: 'https://www.coingecko.com/en/api/' });
+export const SOLANA_CREDIT = 'Transactions read on Solana';
+
+/** The credit at the end of an X post; solana: the post has a number read on Solana. */
+export const postCredit = (solana = false) => `${ATTRIBUTION.text}${solana ? ' · transactions read on Solana' : ''}.`;
+
 // ---------------------------------------------------------------- what the numbers say (pure)
 
 /**
@@ -526,6 +536,15 @@ const el = (tag, cls, text) => {
   if (text != null) e.textContent = text;
   return e;
 };
+/** The credit line under a data set: the linked Coingecko credit, then the Solana one. */
+export function creditLine(cls = 'credit') {
+  const p = el('p', cls);
+  const a = el('a', null, ATTRIBUTION.text);
+  a.href = ATTRIBUTION.href; a.rel = 'noopener'; a.target = '_blank';
+  p.append(a, document.createTextNode(` · ${SOLANA_CREDIT}`));
+  return p;
+}
+
 const SVGNS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}) => {
   const e = document.createElementNS(SVGNS, tag);
@@ -587,6 +606,7 @@ export function renderFindings(root, model, { onToken, names = null } = {}) {
 
   const vol = st.volume && st.volume.byVenue;
   if (vol && Object.keys(vol).length) root.append(volumeList(st.volume));
+  root.append(creditLine('credit'));
 }
 
 /** The line on shared tickers under the headlines, once the day's names are loaded (a finished day). */

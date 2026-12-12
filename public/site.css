@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 1px solid rgba(232, 236, 250, 0.7); outline-offset: 3px; }
 
 /* Small tracked uppercase: the one label voice. */
-.label, .mark, .when, .days a, .controls > *, .count > span, .hours span, .clock, .note, .foot, .key li, .tip span, .card dt, .card nav a, .legend li, .matches small, .rec-actions > *, .stage > .credit a {
+.label, .mark, .when, .days a, .controls > *, .count > span, .hours span, .clock, .note, .foot, .key li, .tip span, .card dt, .card nav a, .legend li, .matches small, .rec-actions > *, .stage > .credit a, .stage > .credit span {
   font-family: var(--sans);
   font-weight: 600;
   font-size: 10.5px;
@@ -155,7 +155,9 @@ html[data-phase='still'] #replay, html[data-today] #replay { display: none; }
 .controls [hidden] { display: none !important; }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .stage > .credit { position: absolute; z-index: 3; left: 0; right: 0; bottom: 13px; margin: 0; text-align: center; pointer-events: none; opacity: var(--open); }
-.stage > .credit a { pointer-events: auto; color: var(--faint); text-decoration: none; font-weight: 500; font-size: 9.5px; letter-spacing: 0.2em; transition: color 0.2s; }
+/* The credit under the photograph, as clear as the controls: Coingecko linked, then Solana. */
+.stage > .credit a, .stage > .credit span { color: var(--mute); text-decoration: none; font-weight: 500; font-size: 11px; letter-spacing: 0.2em; }
+.stage > .credit a { pointer-events: auto; transition: color 0.2s; }
 .stage > .credit a:hover { color: var(--ink); }
 
 .tip { position: absolute; z-index: 5; min-width: 180px; max-width: 280px; padding: 11px 14px 12px; background: var(--panel); border: 1px solid var(--hair); pointer-events: none; }
@@ -183,9 +185,10 @@ html[data-phase='still'] #replay, html[data-today] #replay { display: none; }
 .card nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--hair); }
 .card nav a { color: var(--soft); text-decoration: none; }
 .card nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.card .credit { margin: 14px 0 0; color: var(--faint); font: 500 11px/1.4 var(--sans); }
-.card .credit a { color: var(--mute); text-decoration: none; }
-.card .credit a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.card .credit, .findings > .credit { margin: 14px 0 0; color: var(--faint); font: 500 11px/1.4 var(--sans); }
+.card .credit a, .findings > .credit a { color: var(--mute); text-decoration: none; }
+.card .credit a:hover, .findings > .credit a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.findings > .credit { margin-top: 56px; font-size: 12px; }
 
 .recording { position: absolute; z-index: 7; left: 50%; bottom: 80px; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; padding: 14px 18px 14px 14px; background: var(--panel); border: 1px solid var(--hair); }
 .recording canvas { width: 144px; height: 180px; display: block; background: #000; }
@@ -335,6 +338,7 @@ html[data-phase='failed'] .sub { display: none; }
   .count.live > span { max-width: 19em; }
   .finding { font-size: 18px; max-width: 24em; }
   html[data-phase='land'] .stage.phone .finding { opacity: 0; }
+  .stage > .credit span { display: none; }
   .controls { bottom: 34px; gap: 8px 18px; flex-wrap: wrap; justify-content: center; width: calc(100% - 40px); white-space: normal; }
   .card, .card.left { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 64%; overflow: auto; transform: translateY(16px); border-left: 0; border-right: 0; border-bottom: 0; }
   .card.on, .card.left.on { transform: none; }

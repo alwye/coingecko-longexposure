@@ -10,7 +10,8 @@ import { encodePng } from './png.js';
 import { atlasFor, balance, drawText, lineHeight, measure, supports, textBox, wrap } from './text.js';
 
 export const ATTRIBUTION = 'Powered by Coingecko API';
-export const CREDIT = 'Powered by Coingecko API · Transactions read on Solana';
+export const SOLANA_CREDIT = 'Transactions read on Solana';
+export const CREDIT = `${ATTRIBUTION} · ${SOLANA_CREDIT}`;
 // How to read the poster; a day whose trade ends are not read yet ends its lines at the newest
 // transaction so far, and a day finished without them at the newest transaction (done).
 const how = (trade, done = false) => `One line per token, from its first pool to its ${trade ? 'last trade' : done ? 'newest transaction' : 'newest transaction so far'}. One turn is 24 hours, clockwise from the top. Brighter means more transactions, counted in five-minute steps.`;
@@ -361,7 +362,17 @@ export function posterLayout(model, names) {
 
 // ---------------------------------------------------------------- og
 
-/** Text boxes of the og card: the date, the number born, one finding, the attribution. */
+/**
+ * The credit at the foot of the og and token cards, in two lines: the full CREDIT does not fit the
+ * 470 px column. Coingecko (births, tickers, pools) on the upper line, Solana (transactions and last
+ * trades) on the line at S.creditBaseline.
+ */
+function sideCredit(S) {
+  const up = S.creditBaseline - lineHeight(TEXT.sideCredit);
+  return [textBox(ATTRIBUTION, TEXT.sideCredit, S.column, up), textBox(SOLANA_CREDIT, TEXT.sideCredit, S.column, S.creditBaseline)];
+}
+
+/** Text boxes of the og card: the date, the number born, one finding, the credit. */
 export function ogLayout(model) {
   const { W, H } = SIZES.og;
   const g = sideGeometry(W, H);
@@ -389,11 +400,12 @@ export function ogLayout(model) {
   // the two do not fit, the finding gives way.
   const gaps = gapsText(model);
   const note = gaps ? wrap(gaps, NOTE.side, colW) : [];
-  const noteBoxes = linesAt(note, NOTE.side, S.column, S.creditBaseline - note.length * lineHeight(NOTE.side) - S.cellGap);
+  const credit = sideCredit(S);
+  const noteBoxes = linesAt(note, NOTE.side, S.column, credit[0].y - note.length * lineHeight(NOTE.side) - S.cellGap);
   const clear = !noteBoxes.length || !found.length || found[found.length - 1].ink.bottom + S.cellGap <= noteBoxes[0].ink.top;
   if (clear) texts.push(...found);
   texts.push(...noteBoxes);
-  texts.push(textBox(ATTRIBUTION, TEXT.sideCredit, S.column, S.creditBaseline));
+  texts.push(...credit);
   return { kind: 'og', W, H, g, texts, marks: [] };
 }
 
@@ -474,8 +486,10 @@ export function tokenLayout(model, names, index, detail = null) {
     while (value.length > 2 && measure(value, vstyle) > room) value = `${[...value].slice(0, -2).join('')}…`;
     texts.push(textBox(value, vstyle, x, y + S.factValueGap));
   });
-  if (mint) texts.push(textBox(`${String(mint).slice(0, 6)}…${String(mint).slice(-6)}`, TEXT.tokenMint, S.right, S.creditBaseline, 'right'));
-  texts.push(textBox(ATTRIBUTION, TEXT.sideCredit, S.column, S.creditBaseline));
+  const credit = sideCredit(S);
+  // The short mint on the Coingecko line: the Solana line is the wider one.
+  if (mint) texts.push(textBox(`${String(mint).slice(0, 6)}…${String(mint).slice(-6)}`, TEXT.tokenMint, S.right, credit[0].y, 'right'));
+  texts.push(...credit);
   // A ring around the trail's head (its last trade, or midnight).
   const marks = [];
   const span = trailSpan(model, index);

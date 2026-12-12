@@ -445,7 +445,7 @@ export const LAYOUT = Object.freeze({
     headBaseline: 86, headStep: 34,
     bigBaseline: 286, ledeGap: 58, findingGap: 64,
     tickerBaseline: 196, nameGap: 42, nameClear: 6,
-    factsTop: 300, factRow: 92, factValueGap: 42, cellGap: 14,
+    factsTop: 290, factRow: 88, factValueGap: 42, cellGap: 14,
     creditBaseline: 588,
   },
 });

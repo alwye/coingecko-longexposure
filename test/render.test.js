@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { LAYOUT, TEXT, skyOf } from '../public/style.js';
 import {
-  ATTRIBUTION, afterMidnight, cappedOf, clearCache, dayLong, dayShort, duration, fmtInt, gapsText, hhmm, labelText, medianText, modelKey, ogLayout, placed,
+  ATTRIBUTION, SOLANA_CREDIT, afterMidnight, cappedOf, clearCache, dayLong, dayShort, duration, fmtInt, gapsText, hhmm, labelText, medianText, modelKey, ogLayout, placed,
   posterLayout, renderOg, renderPoster, renderToken, tickerText, tokenFacts, tokenLayout, tradeEnds, upTo, windowWords,
 } from '../src/render/index.js';
 import { decodePng } from '../src/render/png.js';
@@ -51,6 +51,10 @@ const overlap = (p, q) => p.ink.left < q.ink.right && q.ink.left < p.ink.right &
 function checkLayout(lay) {
   const credit = lay.texts.filter((t) => t.text.includes(ATTRIBUTION));
   assert.ok(credit.length >= 1, `${lay.kind}: no attribution`);
+  // Numbers read on Solana are credited to Solana, next to the Coingecko credit.
+  const sol = lay.texts.filter((t) => t.text.includes(SOLANA_CREDIT));
+  assert.ok(sol.length >= 1, `${lay.kind}: no Solana credit`);
+  credit.push(...sol);
   for (const t of credit) assert.ok(inside(t, lay.W, lay.H), `${lay.kind}: attribution outside the image`);
   for (const t of lay.texts) {
     assert.ok(inside(t, lay.W, lay.H), `${lay.kind}: "${t.text}" outside the image`);

@@ -152,7 +152,7 @@ A token's card on a phone: ARK, born 05:16 UTC, last trade 05:17 UTC (under a mi
 
 Without WebGL2 and float render targets the page draws with Canvas2D (`?renderer=2d` forces it). With reduced motion, or `?still`, it opens on the finished photograph.
 
-**Server images.** The server draws the poster (2400 x 3000), the share card (1200 x 630) and a card for each token (1200 x 630: the day dimmed, the token lit) with the same film, in worker threads. The 6 Dec poster takes 2.8 seconds on an Apple M4 Pro. Text comes from glyph atlases of Newsreader and Hanken Grotesk, made once with headless Chrome (`scripts/make-atlas.mjs`), so the server needs no browser and no image library. PNGs are encoded with `node:zlib`. Every image carries "Powered by Coingecko API".
+**Server images.** The server draws the poster (2400 x 3000), the share card (1200 x 630) and a card for each token (1200 x 630: the day dimmed, the token lit) with the same film, in worker threads. The 6 Dec poster takes 2.8 seconds on an Apple M4 Pro. Text comes from glyph atlases of Newsreader and Hanken Grotesk, made once with headless Chrome (`scripts/make-atlas.mjs`), so the server needs no browser and no image library. PNGs are encoded with `node:zlib`. Every image carries "Powered by Coingecko API" and "Transactions read on Solana".
 
 ## What is left out
 

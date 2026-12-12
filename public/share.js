@@ -3,7 +3,7 @@
 import * as S from './style.js';
 import { createGL, Sweep, counters, handSpeed, DAY, beatAt, pastList } from './gl.js';
 import { create2D } from './canvas2d.js';
-import { fmtInt, dateLong, hhmm, afterMidnight, findingLine, pastLine, pastShare, dayOver, endWords } from './findings.js';
+import { fmtInt, dateLong, hhmm, afterMidnight, findingLine, pastLine, pastShare, dayOver, endWords, ATTRIBUTION, SOLANA_CREDIT, postCredit } from './findings.js';
 
 // ---------------------------------------------------------------- routes and links (pure)
 
@@ -19,16 +19,17 @@ export function parseRoute(path) {
 export const inProgress = (model) => !!model && model.complete === false && !dayOver(model);
 
 /**
- * The X post for a day, with its finding: "40,764 tokens were born on Solana on 6 December 2026. Half went
- * quiet within 2.7 minutes." A day in progress (today, wherever it is opened) says how many so far; its
- * median is not final, so it is left out.
+ * The X post for a day, with its finding and the credit: "40,764 tokens were born on Solana on 6 December
+ * 2026. Half went quiet within 2.7 minutes. Powered by Coingecko API · transactions read on Solana." A
+ * day in progress (today, wherever it is opened) says how many so far; its median is not final, so it is
+ * left out. A post with only the count of births credits Coingecko only.
  */
 export function dayPostText(model, today = false) {
   const st = model.stats || {};
   const n = fmtInt(Number.isFinite(st.born) ? st.born : model.n);
-  if (today || inProgress(model)) return `So far, ${n} tokens were born on Solana on ${dateLong(model.day)}.`;
+  if (today || inProgress(model)) return `So far, ${n} tokens were born on Solana on ${dateLong(model.day)}. ${postCredit()}`;
   const finding = model.complete === false ? '' : findingLine(model);
-  return `${n} tokens were born on Solana on ${dateLong(model.day)}.${finding ? ` ${finding}` : ''}`;
+  return `${n} tokens were born on Solana on ${dateLong(model.day)}.${finding ? ` ${finding}` : ''} ${postCredit(!!finding)}`;
 }
 
 /** The X post link for a day; today: the link is /today. */
@@ -204,7 +205,7 @@ function drawFrame(ctx, src, st) {
   }
   ctx.fillStyle = `${SOFT}${0.5 * o})`;
   ctx.font = `500 15px ${SANS}`;
-  tracked(ctx, 'Powered by Coingecko API  ·  Transactions read on Solana', W / 2, 1326, 0.08, 'center');
+  tracked(ctx, `${ATTRIBUTION.text}  ·  ${SOLANA_CREDIT}`, W / 2, 1326, 0.08, 'center');
 }
 
 /**
