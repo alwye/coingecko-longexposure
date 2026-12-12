@@ -602,7 +602,7 @@ export function renderFindings(root, model, { onToken, names = null } = {}) {
 
   // The volume list only once it covers most pools: no heading over an empty space.
   const vol = st.volume && st.volume.byVenue;
-  if (vol && Object.keys(vol).length && volumeListed(st.volume)) root.append(volumeList(st.volume, model.complete !== false));
+  if (vol && Object.keys(vol).length && volumeListed(st.volume)) root.append(volumeList(st.volume, !volumeSoFar(model)));
   root.append(creditLine('credit'));
 }
 
@@ -848,7 +848,24 @@ function busiestList(busiest, onToken, model) {
 /** Whether the first-day volume covers enough pools to list (at least 90% of them). */
 export const volumeListed = (volume) => !!volume && isNum(volume.firstDay) && isNum(volume.pools) && volume.pools > 0 && volume.firstDay >= 0.9 * volume.pools;
 
-// finished: the day is finished, so its count of pools read is not called "so far".
+// A pool's first-day volume is read 24 to 25 hours after its creation (src/tracker.js), and every pool
+// of a day's build was created before the build (asOf). A finished day keeps getting its volume in
+// place, with the same asOf, for up to 25 hours after it was finished.
+const VOLUME_OPEN_MS = 26 * 3600_000;
+
+/**
+ * Whether a day's first-day volume can still grow: not every pool has it, and the day is not finished
+ * or was built less than 26 hours before now. Then its count of pools is "so far".
+ */
+export function volumeSoFar(model, now = Date.now()) {
+  const v = model && model.stats && model.stats.volume;
+  if (!v || !isNum(v.firstDay) || !isNum(v.pools) || v.firstDay >= v.pools) return false;
+  if (model.complete === false) return true;
+  const at = Date.parse(model.asOf);
+  return !Number.isFinite(at) || now < at + VOLUME_OPEN_MS;
+}
+
+// finished: the count of pools is final, so it is not called "so far".
 function volumeList(volume, finished = true) {
   const wrap = el('section', 'volume');
   wrap.append(el('h3', 'label', 'First-day volume by where the token was born'));
@@ -864,7 +881,7 @@ function volumeList(volume, finished = true) {
   return wrap;
 }
 
-/** The line under the volume list: how many pools it covers ("so far" only while the day is not finished). */
+/** The line under the volume list: how many pools it covers ("so far" while the count can still grow). */
 export function volumeNote(volume, finished = true) {
   if (!volume || !isNum(volume.firstDay) || !isNum(volume.pools)) return '';
   const of = volume.firstDay >= volume.pools ? `all ${fmtInt(volume.pools)} pools` : `${fmtInt(volume.firstDay)} of ${fmtInt(volume.pools)} pools${finished ? '' : ' so far'}`;

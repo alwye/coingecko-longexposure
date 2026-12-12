@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {
   fmtInt, fmtPct, fmtDur, fmtDurShort, hhmm, dateLong, dateShort, fmtUsd, dayOver, headlines, survivalSeries, groupRows,
   afterMidnight, cappedOf, countText, findingLine, pastLine, pastShare, gapLines, busiestLine, groupHeads,
-  sortLine, birthRate, lastTradeCluster, clusterLine, tickerShare, tickerShareLine, tickerLine, volumeListed, volumeNote,
+  sortLine, birthRate, lastTradeCluster, clusterLine, tickerShare, tickerShareLine, tickerLine, volumeListed, volumeNote, volumeSoFar,
   tradeEnds, endWords, endsNote, chartSub, afterTrade, AFTER_CHECK, AFTER_LABEL, survivalNote,
 } from '../public/findings.js';
 import { fixtureDay } from './helpers/pipeline-day.js';
@@ -449,10 +449,29 @@ test('first-day volume is listed by venue only when it covers 90% of the pools',
   assert.equal(volumeListed({ pools: 0, firstDay: 0 }), false);
   assert.equal(volumeListed({ pools: 100 }), false);
   assert.equal(volumeListed(null), false);
-  // The line under the list: "so far" only while the day is not finished.
+  // The line under the list: "so far" only while the count can still grow.
   assert.equal(volumeNote({ pools: 48276, firstDay: 48276 }), "Volume in each pool's first 24 hours, from Coingecko, for all 48,276 pools.");
   assert.equal(volumeNote({ pools: 100, firstDay: 95 }), "Volume in each pool's first 24 hours, from Coingecko, for 95 of 100 pools.");
   assert.equal(volumeNote({ pools: 100, firstDay: 95 }, false), "Volume in each pool's first 24 hours, from Coingecko, for 95 of 100 pools so far.");
   assert.equal(volumeNote({ pools: 100 }), '');
   assert.equal(volumeNote(null), '');
+});
+
+test('first-day volume is "so far" while its pools can still reach 24 hours, finished day or not', () => {
+  // 11 Dec 2026 on the Mac: finished at 08:30 UTC on 12 Dec, its volume still being read that evening.
+  const day = (complete, firstDay) => ({ day: '2026-12-11', complete, asOf: '2026-12-12T08:30:56Z', stats: { volume: { pools: 54548, firstDay, byVenue: {} } } });
+  const at = (iso) => Date.parse(iso);
+  assert.equal(volumeSoFar(day(true, 49708), at('2026-12-12T22:00:00Z')), true);
+  assert.equal(volumeSoFar(day(true, 49708), at('2026-12-13T10:30:55Z')), true);
+  // 26 hours after the build no pool of it can get its volume any more: the count is final.
+  assert.equal(volumeSoFar(day(true, 49708), at('2026-12-13T10:30:56Z')), false);
+  assert.equal(volumeSoFar(day(true, 54548), at('2026-12-12T22:00:00Z')), false);
+  // A day not finished: so far while any pool lacks it, whatever the time.
+  assert.equal(volumeSoFar(day(false, 49708), at('2026-12-20T00:00:00Z')), true);
+  assert.equal(volumeSoFar(day(false, 54548), at('2026-12-12T22:00:00Z')), false);
+  // No build time: so far, the safe side.
+  assert.equal(volumeSoFar({ complete: true, stats: { volume: { pools: 100, firstDay: 95 } } }, at('2026-12-20T00:00:00Z')), true);
+  assert.equal(volumeSoFar({ complete: true, stats: {} }), false);
+  assert.equal(volumeSoFar(null), false);
+  assert.equal(volumeNote(day(true, 49708).stats.volume, !volumeSoFar(day(true, 49708), at('2026-12-12T22:00:00Z'))), "Volume in each pool's first 24 hours, from Coingecko, for 49,708 of 54,548 pools so far.");
 });
