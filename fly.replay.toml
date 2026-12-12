@@ -1,0 +1,43 @@
+# Fly.io settings for a replay-only Long Exposure: the recorded days in replay/, no key, no volume,
+# no network calls. The same image as fly.toml, started with --replay. Deploy with:
+#   fly deploy -c fly.replay.toml
+# Replace the placeholders before the first deploy:
+#   app: a name you own (fly apps create <name>); primary_region: a region code such as 'fra' or 'iad';
+#   PUBLIC_URL: https://<name>.fly.dev (or your own address), for the share previews.
+# No secrets: replay reads no key and makes no outbound calls.
+
+app = 'longexposure-change-me'
+primary_region = 'change-me'
+
+kill_signal = 'SIGTERM'
+kill_timeout = 15
+
+[env]
+  HOST = '0.0.0.0'
+  PORT = '3000'
+  PUBLIC_URL = 'https://longexposure-change-me.fly.dev'
+
+# The server in replay mode. replay/ is in the image, and replay writes nothing to disk.
+[processes]
+  app = 'node src/server.js --replay'
+
+[http_service]
+  processes = ['app']
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = 'off'
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # /livez answers 200 while the server serves.
+  [[http_service.checks]]
+    grace_period = '30s'
+    interval = '30s'
+    method = 'GET'
+    path = '/livez'
+    timeout = '5s'
+
+# Token images render on demand in a worker thread, as in fly.toml.
+[[vm]]
+  size = 'shared-cpu-2x'
+  memory = '2gb'

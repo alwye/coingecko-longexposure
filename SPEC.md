@@ -1,5 +1,7 @@
 # Long Exposure: build spec
 
+The spec the code was built from, kept as a record. Files it names outside this repo belong to the prototype.
+
 ## Changes after the build started (05:05 UTC, 7 Dec) — these override the sections below
 
 1. **Radius is no longer log(tx).** Tests on the real day showed hard artificial rings at capped counts. The day model gains two parallel arrays of integers 0..1000:
@@ -59,7 +61,7 @@ Working prototype (port it, do not import from it), in a folder outside this rep
 - `poster.mjs`: poster layout in HTML (prototype only; production draws text itself).
 - Data: `day1206/tokens.json`, `day1206/pools.jsonl`, `day1206/lifespans.jsonl` (reads still running when this spec was written), `births-all.jsonl` (51,437 new_pools rows, 6 Dec 00:00 to 7 Dec 03:55 UTC).
 
-Reuse patterns from `../tollbooth` by copying code: `src/solana.js` (lanes, b58, `decodePool`, `poolAuthority`, `PUMP_AMM`), `src/cg.js` (key handling and credit accounting), `src/log.js` (key redaction), `src/offline.js` (network block for replay).
+Shared helpers were copied from Tollbooth, the author's Trading entry: `src/solana.js` (lanes, b58, `decodePool`, `poolAuthority`, `PUMP_AMM`), `src/cg.js` (key handling and credit accounting), `src/log.js` (key redaction), `src/offline.js` (network block for replay).
 
 ## Ground rules
 

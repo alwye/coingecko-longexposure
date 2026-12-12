@@ -87,7 +87,7 @@ The image is `node:22-alpine` with `HOST=0.0.0.0`, `PORT=3000` and `DATA_DIR=/da
 
 ### Fly.io
 
-`fly.toml` runs one machine that never stops (`shared-cpu-2x`, 2 GB, for the poster render), with a 5 GB volume at `/data` (a day takes about 70 to 100 MB) and a health check on `/livez`. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
+`fly.toml` runs one machine that never stops (`shared-cpu-2x`, 2 GB, for the poster render), with a 5 GB volume at `/data` (a day takes about 150 to 180 MB, measured 7 to 11 Dec 2026, so about four weeks fit) and a health check on `/livez`. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
 
 ```sh
 fly apps create <name>
@@ -96,6 +96,13 @@ fly deploy
 ```
 
 `fly secrets import` reads the key from stdin, so it stays off the screen and out of the shell history. A hosted live server also serves the recorded days in `replay/` that its data folder does not have, read only and labelled "Recorded data", so 6 December stays up next to the days it records itself. `/healthz` answers 503 when births were not polled in the last 10 minutes; it is for monitoring, not for Fly's check.
+
+Replay-only host: `fly.replay.toml` runs the same image with `node src/server.js --replay`, so it serves the recorded days in `replay/` with no key, no volume and no outbound calls. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
+
+```sh
+fly apps create <name>
+fly deploy -c fly.replay.toml
+```
 
 ## How Coingecko API is used
 
@@ -262,7 +269,7 @@ Node 22, ESM, no dependencies, no build step.
 - `scripts/make-atlas.mjs`: draws the glyph atlases in `assets/atlas` with headless Chrome, once.
 - `assets/fonts`: Newsreader and Hanken Grotesk. `assets/atlas`: their glyph atlases.
 - `replay/`: the recorded days. `docs/`: the pictures in this file.
-- `Dockerfile`, `docker-entrypoint.sh`, `fly.toml`, `.env.example`.
+- `Dockerfile`, `docker-entrypoint.sh`, `fly.toml`, `fly.replay.toml`, `.env.example`.
 - `SPEC.md`: the build spec, with the changes made during the build at its top.
 
 ## Licence

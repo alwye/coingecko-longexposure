@@ -21,8 +21,9 @@ kill_timeout = 15
   DATA_DIR = '/data'
   PUBLIC_URL = 'https://longexposure-change-me.fly.dev'
 
-# Births, reads and the finished days live here (roughly 70 to 100 MB a day with its poster and
-# share card). Token images are kept in memory only.
+# Births, reads and the finished days live here: about 150 to 180 MB a day with its poster and share
+# card (measured 7 to 11 Dec 2026), so 5 GB holds about four weeks. Token images are kept in memory
+# only. For a replay-only host with no volume and no key, see fly.replay.toml.
 [[mounts]]
   source = 'longexposure_data'
   destination = '/data'
