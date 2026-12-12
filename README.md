@@ -94,7 +94,7 @@ Without a key, `npm start` stops with `COINGECKO_API_KEY is not set. Copy .env.e
 
 **Every day after.** About 4,000 Coingecko calls a day. `CG_DAILY_CAP` (default 6,000) stops Coingecko calls for the rest of the UTC day; the Solana reads go on. At the cap, a 31-day month costs at most 186,000 credits. The server counts every HTTP attempt, errors and retries included, in `usage.json` and on `/healthz`. Coingecko's docs say only successful calls (HTTP 200) use credits, so the count is on the safe side.
 
-**Solana.** By default the server reads two public endpoints: `https://solana-rpc.publicnode.com` at 6 requests a second and `https://api.mainnet-beta.solana.com` at 1.5 (`SOLANA_RPC_URLS`, `SOLANA_RPC_RATES`). Public endpoints throttle and may block heavy use, and a day of reads and trade ends is about 230,000 calls (see [How Solana is used](#how-solana-is-used)). To read only publicnode, or a keyed RPC, set `SOLANA_RPC_URLS`, for example `SOLANA_RPC_URLS=https://solana-rpc.publicnode.com`. A user and password in a URL go into an Authorization header, and the user, password, path and query values of every RPC URL are kept out of logs and `/healthz`.
+**Solana.** By default the server reads two public endpoints: `https://solana-rpc.publicnode.com` at 6 requests a second and `https://api.mainnet-beta.solana.com` at 1.5 (`SOLANA_RPC_URLS`, `SOLANA_RPC_RATES`). Public endpoints throttle and may block heavy use, and a day of reads and trade ends is about 230,000 calls (see **Solana load** under [Running it live](#running-it-live)). To read only publicnode, or a keyed RPC, set `SOLANA_RPC_URLS`, for example `SOLANA_RPC_URLS=https://solana-rpc.publicnode.com`. A user and password in a URL go into an Authorization header, and the user, password, path and query values of every RPC URL are kept out of logs and `/healthz`.
 
 `npm run snapshot -- data` writes the finished days of a data folder into `replay/`, gzipped, with their posters (at most 20 MB in all). `npm run replay -- data` serves a data folder's days as recorded, without the tracker.
 
@@ -111,24 +111,7 @@ docker run -e COINGECKO_API_KEY -p 3000:3000 -v longexposure-data:/data longexpo
 
 The image is `node:22-alpine` with `HOST=0.0.0.0`, `PORT=3000` and `DATA_DIR=/data`. The entrypoint gives `/data` to the `node` user and runs the server as `node`.
 
-### Fly.io
-
-`fly.toml` runs one machine that never stops (`shared-cpu-2x`, 2 GB, for the poster render), with a 5 GB volume at `/data` (a day takes about 150 to 180 MB, measured 7 to 11 Dec 2026, so about four weeks fit) and a health check on `/livez`. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
-
-```sh
-fly apps create <name>
-read -rs KEY && printf 'COINGECKO_API_KEY=%s\n' "$KEY" | fly secrets import && unset KEY
-fly deploy
-```
-
-`fly secrets import` reads the key from stdin, so it stays off the screen and out of the shell history. A hosted live server also serves the recorded days in `replay/` that its data folder does not have, read only and labelled "Recorded data", so 6 December stays up next to the days it records itself. `/healthz` answers 503 when births were not polled in the last 10 minutes; it is for monitoring, not for Fly's check.
-
-Replay-only host: `fly.replay.toml` runs the same image with `node src/server.js --replay`, so it serves the recorded days in `replay/` with no key, no volume and no outbound calls. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
-
-```sh
-fly apps create <name>
-fly deploy -c fly.replay.toml
-```
+Hosting on Fly.io, live or replay only: see [Running it live](#running-it-live).
 
 ## How Coingecko API is used
 
@@ -162,9 +145,7 @@ Plain JSON-RPC, no SDK: `src/solana.js` has base58, program-derived addresses (w
 
 **Rates.** Each URL in `SOLANA_RPC_URLS` is a lane with its own rate (`SOLANA_RPC_RATES`, requests a second) and up to that many calls in flight. On HTTP 429 the lane pauses 3 seconds and the call goes back in the queue, at most 4 tries in all; a 5xx or a network error is tried again the same way after 1 second, and a block page (HTTP 403 with no JSON-RPC error in it) after 1 minute, so a blocked lane sends a few calls a minute until it is let in again.
 
-**Load**, computed from 6 Dec's reads with this schedule: about 145,000 token reads and 160,000 `getSignaturesForAddress` calls on pools, about 10,000 on mints, about 300 `getMultipleAccounts` (3,175 new PumpSwap pools, 10 a call) and about 800 `getTransaction` (the 6 Dec re-read of the hour after midnight made 776 checks, and 389 of them were the burn; measured 7 Dec, logs not kept). That is about 2 calls a second on average. The day-end reads, about 44,000 calls due at 01:00 UTC, take about an hour and a half at the default 7.5 requests a second. The trade ends of 6 Dec's 43,822 pools are about 59,600 calls more (35,986 signature reads on pump.fun curves, 8,097 on other pools and 15,544 `getTransaction`; measured 7 Dec, logs not kept), about 2.2 hours at 7.5 a second.
-
-**History.** publicnode keeps a moving window of signatures: 31 to 38 hours, measured 7 to 11 Dec 2026 (about 37.6 h on 7 Dec, 31 h on 10 Dec, 34 h on 11 Dec). For anything older it returns a short page, with no error. So a day's first trades can drop out of it from about 07:00 UTC the next day, and the trade ends, read from 01:02 UTC, must reach the day's oldest pools by then. They go ahead of the 2-hour and 8-hour reads from 06:00 UTC, and the day is finished at 12:00 UTC in any case; a pool without a trade end by then keeps its read's newest transaction. On 7, 8, 10 and 11 Dec the trade ends were read from about 04:00 to 08:00 UTC, and each day was finished between 07:47 and 08:31 UTC.
+The load a day and how long publicnode keeps signatures are under [Running it live](#running-it-live).
 
 ## How the photograph is made
 
@@ -247,6 +228,31 @@ Every JSON body starts with `attribution` ("Powered by Coingecko API"), `attribu
 ## Tests
 
 `npm test` runs 301 tests with `node:test`, with no dependencies and no outbound calls. All 301 pass on Node 22.23.2 and 26.11.1 (12 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
+
+## Running it live
+
+**Solana load**, computed from 6 Dec's reads with this schedule: about 145,000 token reads and 160,000 `getSignaturesForAddress` calls on pools, about 10,000 on mints, about 300 `getMultipleAccounts` (3,175 new PumpSwap pools, 10 a call) and about 800 `getTransaction` (the 6 Dec re-read of the hour after midnight made 776 checks, and 389 of them were the burn; measured 7 Dec, logs not kept). That is about 2 calls a second on average. The day-end reads, about 44,000 calls due at 01:00 UTC, take about an hour and a half at the default 7.5 requests a second. The trade ends of 6 Dec's 43,822 pools are about 59,600 calls more (35,986 signature reads on pump.fun curves, 8,097 on other pools and 15,544 `getTransaction`; measured 7 Dec, logs not kept), about 2.2 hours at 7.5 a second.
+
+**History.** publicnode keeps a moving window of signatures: 31 to 38 hours, measured 7 to 11 Dec 2026 (about 37.6 h on 7 Dec, 31 h on 10 Dec, 34 h on 11 Dec). For anything older it returns a short page, with no error. So a day's first trades can drop out of it from about 07:00 UTC the next day, and the trade ends, read from 01:02 UTC, must reach the day's oldest pools by then. They go ahead of the 2-hour and 8-hour reads from 06:00 UTC, and the day is finished at 12:00 UTC in any case; a pool without a trade end by then keeps its read's newest transaction. On 7, 8, 10 and 11 Dec the trade ends were read from about 04:00 to 08:00 UTC, and each day was finished between 07:47 and 08:31 UTC.
+
+### Fly.io
+
+`fly.toml` runs one machine that never stops (`shared-cpu-2x`, 2 GB, for the poster render), with a 5 GB volume at `/data` (a day takes about 150 to 180 MB, measured 7 to 11 Dec 2026, so about four weeks fit) and a health check on `/livez`. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
+
+```sh
+fly apps create <name>
+read -rs KEY && printf 'COINGECKO_API_KEY=%s\n' "$KEY" | fly secrets import && unset KEY
+fly deploy
+```
+
+`fly secrets import` reads the key from stdin, so it stays off the screen and out of the shell history. A hosted live server also serves the recorded days in `replay/` that its data folder does not have, read only and labelled "Recorded data", so 6 December stays up next to the days it records itself. `/healthz` answers 503 when births were not polled in the last 10 minutes; it is for monitoring, not for Fly's check.
+
+Replay-only host: `fly.replay.toml` runs the same image with `node src/server.js --replay`, so it serves the recorded days in `replay/` with no key, no volume and no outbound calls. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
+
+```sh
+fly apps create <name>
+fly deploy -c fly.replay.toml
+```
 
 ## Settings
 
