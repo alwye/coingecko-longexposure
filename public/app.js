@@ -882,7 +882,10 @@ async function main() {
   } catch (e) {
     if (e.status === 404 && app.route.kind === 'today') fail('Nothing has been read today yet. Try again in a few minutes.');
     else fail(e.status === 404 ? 'That day or token is not in the record.' : 'The day could not be loaded. Try again in a minute.');
-    if (e.status === 404) failLink(await daysP);
+    // The nav as on any page: no Today link on a replay server.
+    app.days = await daysP;
+    setDaysNav();
+    if (e.status === 404) failLink(app.days);
     return;
   }
 
