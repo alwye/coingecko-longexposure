@@ -59,7 +59,7 @@ When the hand lands, only the 1,559 tokens that traded in the hour after midnigh
 
 ## Run it
 
-Needs Node 22.4 or later (tested on 22.23.5 and 26.11.1). There are no npm dependencies and no build step, so there is nothing to install.
+Needs Node 22.4 or later (tested on 22.23.2 and 26.11.1, 12 Dec 2026). There are no npm dependencies and no build step, so there is nothing to install.
 
 ### Replay: no key, no network
 
@@ -90,7 +90,7 @@ npm start               # http://127.0.0.1:3000
 
 Without a key, `npm start` stops with `COINGECKO_API_KEY is not set. Copy .env.example to .env and add your key, or run npm run replay.` The key is read from `.env` (or the file `ENV_FILE` names), sent only in the `x-cg-pro-api-key` header with redirects refused, kept out of logs and never sent to the browser.
 
-**A cold start.** In an empty data folder (`DATA_DIR`, default `data/` in this folder) the server reads `new_pools` back to 00:00 UTC yesterday, one page at a time. That is 24 to 48 hours of pools at about 93 pages an hour, so about 2,200 to 4,500 calls, depending on the hour (6 Dec 00:00 to 7 Dec 03:55 UTC took 2,604 pages). Then it reads every pool of yesterday's and today's tokens on Solana. Yesterday is finished, with its poster, once each of its tokens has been read and its trade ends are done, or at 12:00 UTC in any case. So start it before 12:00 UTC: after that, yesterday is finished at once, with its tokens born but not read. Until the data folder has a finished day of its own, `/` shows the recorded 6 December from `replay/`. `/today` shows today so far, rebuilt every 2 minutes.
+**A cold start.** In an empty data folder (`DATA_DIR`, default `data/` in this folder) the server reads `new_pools` back to 00:00 UTC yesterday, one page at a time. That is 24 to 48 hours of pools at about 93 pages an hour, so about 2,200 to 4,500 calls, depending on the hour (6 Dec 00:00 to 7 Dec 03:55 UTC took 2,604 pages; measured 7 Dec, logs not kept). Then it reads every pool of yesterday's and today's tokens on Solana. Yesterday is finished, with its poster, once each of its tokens has been read and its trade ends are done, or at 12:00 UTC in any case. So start it before 12:00 UTC: after that, yesterday is finished at once, with its tokens born but not read. Until the data folder has a finished day of its own, `/` shows the recorded 6 December from `replay/`. `/today` shows today so far, rebuilt every 2 minutes.
 
 **Every day after.** About 4,000 Coingecko calls a day. `CG_DAILY_CAP` (default 6,000) stops Coingecko calls for the rest of the UTC day; the Solana reads go on. At the cap, a 31-day month costs at most 186,000 credits. The server counts every HTTP attempt, errors and retries included, in `usage.json` and on `/healthz`. Coingecko's docs say only successful calls (HTTP 200) use credits, so the count is on the safe side.
 
@@ -140,7 +140,7 @@ Only the server calls the API, on its onchain endpoints for Solana. Calls run at
 | --- | --- | --- | --- |
 | `GET /onchain/networks/solana/new_pools` | `include=base_token,dex`, `page=N` | Births. Every new Solana pool, newest first, 20 a page, with its base token (mint, ticker, name, image, `coingecko_coin_id`), DEX, creation time and 24 h volume. Polled every 3 minutes from page 1 until a page holds only stored pools (at most 40 pages a poll). On start, and after a gap, paged back one page at a time to the stored rows, within the 48 hours the API keeps. | About 2,900. Computed: 6 Dec 2026 had 44,036 new Solana pools, 480 polls a day. |
 | `GET /onchain/networks/solana/pools/multi/{addresses}` | up to 50 pool addresses | First-day volume. Each pool of a born token is read once when it is 24 hours old: `volume_usd.h24` and `transactions.h24`. Shown in the token card and as first-day volume by launchpad. | About 1,050. Computed: 43,831 pools of 6 Dec's tokens, 50 a call, every 5 minutes. |
-| `GET /onchain/networks/solana/tokens/{mint}/pools` | `include_inactive_source=true`, `page=1` | The age of a token whose first pool is an ordinary pool and whose mint is too busy to page back to its first signature: a pool created before the day makes it an older token. | 41 for 6 Dec's tokens (measured). |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | `include_inactive_source=true`, `page=1` | The age of a token whose first pool is an ordinary pool and whose mint is too busy to page back to its first signature: a pool created before the day makes it an older token. | 41 for 6 Dec's tokens (measured 7 Dec, logs not kept). |
 
 The ticker, name and image go on the hover label, the card, the poster labels and the token image. The 24 h volume breaks ties in Sort the sky.
 
@@ -162,7 +162,7 @@ Plain JSON-RPC, no SDK: `src/solana.js` has base58, program-derived addresses (w
 
 **Rates.** Each URL in `SOLANA_RPC_URLS` is a lane with its own rate (`SOLANA_RPC_RATES`, requests a second) and up to that many calls in flight. On HTTP 429 the lane pauses 3 seconds and the call goes back in the queue, at most 4 tries in all; a 5xx or a network error is tried again the same way after 1 second, and a block page (HTTP 403 with no JSON-RPC error in it) after 1 minute, so a blocked lane sends a few calls a minute until it is let in again.
 
-**Load**, computed from 6 Dec's reads with this schedule: about 145,000 token reads and 160,000 `getSignaturesForAddress` calls on pools, about 10,000 on mints, about 300 `getMultipleAccounts` (3,175 new PumpSwap pools, 10 a call) and about 800 `getTransaction` (the 6 Dec re-read of the hour after midnight made 776 checks, and 389 of them were the burn). That is about 2 calls a second on average. The day-end reads, about 44,000 calls due at 01:00 UTC, take about an hour and a half at the default 7.5 requests a second. The trade ends of 6 Dec's 43,822 pools are about 59,600 calls more (computed from its ends lines: 35,986 signature reads on pump.fun curves, 8,097 on other pools and 15,544 `getTransaction`), about 2.2 hours at 7.5 a second.
+**Load**, computed from 6 Dec's reads with this schedule: about 145,000 token reads and 160,000 `getSignaturesForAddress` calls on pools, about 10,000 on mints, about 300 `getMultipleAccounts` (3,175 new PumpSwap pools, 10 a call) and about 800 `getTransaction` (the 6 Dec re-read of the hour after midnight made 776 checks, and 389 of them were the burn; measured 7 Dec, logs not kept). That is about 2 calls a second on average. The day-end reads, about 44,000 calls due at 01:00 UTC, take about an hour and a half at the default 7.5 requests a second. The trade ends of 6 Dec's 43,822 pools are about 59,600 calls more (35,986 signature reads on pump.fun curves, 8,097 on other pools and 15,544 `getTransaction`; measured 7 Dec, logs not kept), about 2.2 hours at 7.5 a second.
 
 **History.** publicnode keeps a moving window of signatures: 31 to 38 hours, measured 7 to 11 Dec 2026 (about 37.6 h on 7 Dec, 31 h on 10 Dec, 34 h on 11 Dec). For anything older it returns a short page, with no error. So a day's first trades can drop out of it from about 07:00 UTC the next day, and the trade ends, read from 01:02 UTC, must reach the day's oldest pools by then. They go ahead of the 2-hour and 8-hour reads from 06:00 UTC, and the day is finished at 12:00 UTC in any case; a pool without a trade end by then keeps its read's newest transaction. On 7, 8, 10 and 11 Dec the trade ends were read from about 04:00 to 08:00 UTC, and each day was finished between 07:47 and 08:31 UTC.
 
@@ -246,7 +246,7 @@ Every JSON body starts with `attribution` ("Powered by Coingecko API"), `attribu
 
 ## Tests
 
-`npm test` runs 300 tests with `node:test`, with no dependencies and no outbound calls. All 300 pass on Node 22.23.5 and 26.11.1 (7 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
+`npm test` runs 301 tests with `node:test`, with no dependencies and no outbound calls. All 301 pass on Node 22.23.2 and 26.11.1 (12 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
 
 ## Settings
 
