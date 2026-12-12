@@ -132,6 +132,8 @@ fly deploy -c fly.replay.toml
 
 ## How Coingecko API is used
 
+`new_pools` is the census: without it there is no list of the day's births. A token's first pool in it gives its birth time and its place on the circle, its DEX (which sets its colour), its ticker, name and logo, and, through `coingecko_coin_id`, whether it is a listed coin, which is left out. `pools/multi` gives each pool's first-day volume.
+
 Only the server calls the API, on its onchain endpoints for Solana. Calls run at most 3 at a time, 250 ms apart (240 a minute at most), and are retried twice after HTTP 429, a 5xx or a network error.
 
 | Endpoint | Parameters | What for | Calls a day |
@@ -140,9 +142,11 @@ Only the server calls the API, on its onchain endpoints for Solana. Calls run at
 | `GET /onchain/networks/solana/pools/multi/{addresses}` | up to 50 pool addresses | First-day volume. Each pool of a born token is read once when it is 24 hours old: `volume_usd.h24` and `transactions.h24`. Shown in the token card and as first-day volume by launchpad. | About 1,050. Computed: 43,831 pools of 6 Dec's tokens, 50 a call, every 5 minutes. |
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | `include_inactive_source=true`, `page=1` | The age of a token whose first pool is an ordinary pool and whose mint is too busy to page back to its first signature: a pool created before the day makes it an older token. | 41 for 6 Dec's tokens (measured). |
 
-What the data does: a token's first pool in `new_pools` is its birth, its time and its place on the circle. The DEX of that pool sets its colour. `coingecko_coin_id` marks a listed coin, which is left out. The ticker, name and image go on the hover label, the card, the poster labels and the token image. The 24 h volume breaks ties in Sort the sky.
+The ticker, name and image go on the hover label, the card, the poster labels and the token image. The 24 h volume breaks ties in Sort the sky.
 
 ## How Solana is used
+
+Everything after a token's birth is read on Solana: each pool's transactions, its last trade before midnight, whether it traded in the hour after midnight, and pump.fun's moves to PumpSwap.
 
 Plain JSON-RPC, no SDK: `src/solana.js` has base58, program-derived addresses (with the ed25519 curve check) and the PumpSwap pool decoder.
 
