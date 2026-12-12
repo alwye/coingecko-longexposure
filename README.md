@@ -23,9 +23,9 @@ From `/api/day/2026-12-06` in the replay (built 7 Dec 2026 18:46 UTC):
 - 21,182,720 transactions were measured on the day's lines. The busiest tokens: Blip 1,205,222+, LAURA 1,118,486+, Pinu 941,433+, クマ 650,993+, Cockroach 637,254+.
 - Left out: 41 listed coins, 44 pump.fun moves of older tokens and 65 older tokens with a new pool.
 
-![The develop, half way](docs/develop.jpg)
+![The findings of 6 December](docs/findings-2026-12-06.jpg)
 
-The time-lapse half way through 6 December: the hand at 12:30 UTC, each live token a bright head, the counters under the circle.
+Below the photograph, 6 December's findings: the two medians, counted to the last transaction and to the last trade, and the share of tokens that still traded at each age, by where they were born.
 
 ![The landing beat](docs/landing-beat.jpg)
 
@@ -149,7 +149,7 @@ Each token is one line:
 
 ![A token's card on a phone](docs/phone-token.jpg)
 
-A token's card on a phone: ARK, born 05:16 UTC, last trade 05:17 UTC (under a minute from birth to last trade), 87 transactions. The day is dimmed and the token's line is lit, with a ring at its last trade.
+A token's card on a phone: ARK, born 05:16 UTC, last trade 05:17 UTC (under a minute from birth to last trade), 87 transactions. The day is dimmed and the token's line is lit, with a ring at its last trade. Taken offline, so the card shows no logo.
 
 **Film.** The light adds up as it does on film. Every line goes into a float film in linear RGB: a half-float framebuffer with additive blending in WebGL2, a `Float32Array` on the server. Then the whole frame is developed once: a soft blur; bloom (0.14 of a 5 px blur plus 0.05 of a 28 px blur, at poster scale); one exposure for the frame, 2.0 over the 99.9th percentile of lit pixels; a tone map, 1 − exp(−E·Y) on luminance, that keeps each colour's hue; highlights above 0.75 blended 60% toward white; a vignette and grain. Every constant is in `public/style.js`, which the browser and the server both import, so the page and the poster match.
 
