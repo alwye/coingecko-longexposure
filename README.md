@@ -1,10 +1,14 @@
 # Long Exposure
 
-Every token born on Solana in one UTC day, drawn as one long-exposure photograph. Each token is a line of light around a 24-hour circle, from its first pool to its last trade of the day, brighter where it traded more. Births come from the Coingecko API; every pool's transactions and last trade are read on Solana. [Powered by Coingecko API](https://www.coingecko.com/en/api/)
+Every token born on Solana in a day, as one long-exposure photograph: about 40,000 to 50,000 a day, and half make their last trade of the day within 3 minutes.
 
-It is for people who launch, trade or write about Solana tokens, and for anyone curious what a day of launches looks like: how many tokens are born, and how soon most of them stop trading.
+Each token is a line of light around a 24-hour circle, from its first pool to its last trade of the day, brighter where it traded more. Births come from the Coingecko API; every pool's transactions and last trade are read on Solana. [Powered by Coingecko API](https://www.coingecko.com/en/api/)
 
-Live: not deployed yet.
+For writers and researchers who need a daily, citable number and a picture to post.
+
+Run the recorded day with no key: `npm run replay` (see [Run it](#run-it)).
+
+Built for Long Tail (Coingecko API x Superteam), Analytics, Data & Media. A prototype read 6 December 2026; this repo starts on 7 Dec 2026.
 
 ![The poster of 6 December 2026](docs/poster-2026-12-06.jpg)
 
