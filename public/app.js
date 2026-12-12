@@ -550,7 +550,7 @@ function endSort() {
   setPhase(st.back);
   if (st.back === 'still') app.R.heads(app.sweep.list, app.sweep.count, app.t, { gain: 0.9, dpr: app.dpr });
   if (!st.full) app.R.exposeAll(app.target);
-  // The sorted sky has its own line (a finished day): how much of the light the busiest tokens made.
+  // The sorted sky has its own line (a finished day): where the busiest tokens sit.
   setFinding(st.to === 1 ? sortLine(app.model) || dayFinding() : dayFinding());
   redraw();
 }

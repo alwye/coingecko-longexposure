@@ -365,14 +365,16 @@ test('pastLine: the landing beat\'s line, on a finished day with tokens past mid
   assert.equal(pastLine(null), '');
 });
 
-test('sortLine: how much of the measured transactions the busiest 1% made, on a finished day', () => {
+test('sortLine: where the busiest 1% sit in the sorted sky, on a finished day, with no share of the transactions', () => {
   // 200 tokens: two busy ones (the 1%) and one transaction each for the rest.
   const tx = Array.from({ length: 200 }, (_, i) => (i === 7 ? 600 : i === 50 ? 202 : 1));
   const m = { day: '2026-12-06', complete: true, n: 200, tx };
-  assert.equal(sortLine(m), 'The busiest 1%, 2 tokens, made 80% of the transactions measured.');
-  assert.equal(sortLine({ ...m, n: 100, tx: tx.slice(0, 100) }), 'The busiest 1%, 1 token, made 67% of the transactions measured.');
-  // Unread tokens (no count) count as none.
-  assert.equal(sortLine({ ...m, tx: tx.map((v, i) => (i % 2 && v === 1 ? -1 : v)) }), `The busiest 1%, 2 tokens, made ${fmtPct(802 / 901)} of the transactions measured.`);
+  assert.equal(sortLine(m), 'The busiest 1%, 2 tokens, form the bright rim.');
+  assert.equal(sortLine({ ...m, n: 100, tx: tx.slice(0, 100) }), 'The busiest 1%, 1 token, forms the bright rim.');
+  // The share they made depends on how deep each pool was read, so it is never given.
+  assert.doesNotMatch(sortLine(m), /made|of the transactions|\d%(?!,)/);
+  // Unread tokens (no count) do not change it.
+  assert.equal(sortLine({ ...m, tx: tx.map((v, i) => (i % 2 && v === 1 ? -1 : v)) }), 'The busiest 1%, 2 tokens, form the bright rim.');
   assert.equal(sortLine({ ...m, complete: false, asOf: '2026-12-06T12:00:00Z' }), '', 'a day in progress');
   assert.equal(sortLine({ ...m, n: 40, tx: tx.slice(0, 40) }), '', 'under 50 tokens: no 1%');
   assert.equal(sortLine({ ...m, tx: tx.map(() => 0) }), '', 'no transactions');

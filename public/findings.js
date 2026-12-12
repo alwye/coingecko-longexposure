@@ -191,23 +191,18 @@ export function pastLine(model) {
 }
 
 /**
- * The line under the circle once the sky is sorted (a finished day): how much of the day's measured
- * transactions the busiest 1% of its tokens made. "The busiest 1%, N tokens, made X% of the
- * transactions measured." ("measured": many counts are floors.) '' when there is too little to say.
+ * The line under the circle once the sky is sorted (a finished day): where the busiest 1% of its tokens
+ * sit. "The busiest 1%, N tokens, form the bright rim." It gives no share of the transactions: that
+ * share depends on how deep each pool was read (many counts are floors). '' when there is too little to
+ * say.
  */
 export function sortLine(model) {
   if (!model || model.complete === false || !Array.isArray(model.tx)) return '';
-  const tx = Float64Array.from(model.tx, (v) => (isNum(v) && v > 0 ? v : 0)).sort();
-  const n = isNum(model.n) ? model.n : tx.length;
+  const n = isNum(model.n) ? model.n : model.tx.length;
   const top = Math.round(n / 100);
-  if (top < 1 || top > tx.length) return '';
-  let all = 0, busy = 0;
-  for (let k = 0; k < tx.length; k++) {
-    all += tx[k];
-    if (k >= tx.length - top) busy += tx[k];
-  }
-  if (!(all > 0)) return '';
-  return `The busiest 1%, ${fmtInt(top)} ${top === 1 ? 'token' : 'tokens'}, made ${fmtPct(busy / all)} of the transactions measured.`;
+  if (top < 1 || top > model.tx.length) return '';
+  if (!model.tx.some((v) => isNum(v) && v > 0)) return '';
+  return `The busiest 1%, ${fmtInt(top)} ${top === 1 ? 'token, forms' : 'tokens, form'} the bright rim.`;
 }
 
 /** The share of read tokens that traded after midnight, as "19%"; '' when unknown. */
