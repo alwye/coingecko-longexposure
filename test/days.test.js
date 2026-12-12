@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { FileDays, BundleDays, LayeredDays, ImageFiles, served, gzipOf } from '../src/days.js';
+import { FileDays, BundleDays, LayeredDays, ImageFiles, served, gzipOf, IMAGE_RENDER } from '../src/days.js';
 import { writeBundle, bundleBytes } from '../src/replay.js';
 import { fx, DAY, TINY_PNG, fixtureDataDir, fixtureDay } from './helpers/pipeline-day.js';
 import { Store } from '../src/store.js';
@@ -112,7 +112,7 @@ test('writeBundle: past the cap the older posters are left out, never the newest
   // A second, older day with the same files, its images recorded as drawn from its build.
   fs.cpSync(path.join(dir, 'days', DAY), path.join(dir, 'days', '2026-12-05'), { recursive: true });
   const asOf = JSON.parse(fs.readFileSync(path.join(dir, 'days', DAY, 'day.json'), 'utf8')).asOf;
-  fs.writeFileSync(path.join(dir, 'days', '2026-12-05', 'images.json'), JSON.stringify({ poster: { asOf, bytes: TINY_PNG.length }, og: { asOf, bytes: TINY_PNG.length } }));
+  fs.writeFileSync(path.join(dir, 'days', '2026-12-05', 'images.json'), JSON.stringify({ poster: { asOf, bytes: TINY_PNG.length, render: IMAGE_RENDER }, og: { asOf, bytes: TINY_PNG.length, render: IMAGE_RENDER } }));
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-bundle-'));
   const full = writeBundle(dir, out);
   assert.deepEqual(full.postersLeftOut, []);
@@ -153,7 +153,7 @@ test('day images: one Buffer per file version, shared by every read; read again 
   const c = days.image(DAY, 'poster');
   assert.equal(c.buf, png);
   assert.equal(c.asOf, model.asOf);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'days', DAY, 'images.json'), 'utf8')), { poster: { asOf: model.asOf, bytes: png.length } });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'days', DAY, 'images.json'), 'utf8')), { poster: { asOf: model.asOf, bytes: png.length, render: IMAGE_RENDER } });
   // An image of an older build is not written over it.
   assert.equal(days.saveImage(DAY, 'poster', TINY_PNG, '2026-12-07T04:00:00Z'), false);
   assert.equal(days.image(DAY, 'poster').buf, png);
@@ -166,6 +166,18 @@ test('day images: one Buffer per file version, shared by every read; read again 
   const d = days.image(DAY, 'poster');
   assert.deepEqual(d.buf, TINY_PNG);
   assert.equal(d.asOf, null);
+
+  // Recorded by older code (no render version, as on 7 to 11 Dec 2026, or another one): drawn again,
+  // even though its asOf and size match and the file is newer than day.json.
+  for (const render of [undefined, IMAGE_RENDER - 1]) {
+    fs.writeFileSync(path.join(dir, 'days', DAY, 'images.json'), JSON.stringify({ og: { asOf: model.asOf, bytes: TINY_PNG.length, render } }));
+    const e = days.image(DAY, 'og');
+    assert.equal(e.asOf, null);
+    assert.equal(e.afterModel, false);
+  }
+  // Drawn again, it is recorded with this version and counts as the build's.
+  assert.equal(days.saveImage(DAY, 'og', TINY_PNG, model.asOf), true);
+  assert.equal(days.image(DAY, 'og').asOf, model.asOf);
 });
 
 test('ImageFiles keeps the most recently used files up to its byte budget', () => {
@@ -205,11 +217,15 @@ test('writeBundle copies a day image only when it was drawn from the bundled bui
   // A poster left in the bundle by an earlier snapshot.
   fs.writeFileSync(path.join(out, `${DAY}.poster.png`), TINY_PNG);
   // The poster was drawn from an older build; the og image from this one.
-  fs.writeFileSync(path.join(dir, 'days', DAY, 'images.json'), JSON.stringify({ poster: { asOf: '2026-12-07T00:30:00Z', bytes: TINY_PNG.length }, og: { asOf: model.asOf, bytes: TINY_PNG.length } }));
+  fs.writeFileSync(path.join(dir, 'days', DAY, 'images.json'), JSON.stringify({ poster: { asOf: '2026-12-07T00:30:00Z', bytes: TINY_PNG.length, render: IMAGE_RENDER }, og: { asOf: model.asOf, bytes: TINY_PNG.length, render: IMAGE_RENDER } }));
   const r = writeBundle(dir, out);
   assert.deepEqual(r.days[0].files.map((f) => f.file), [`${DAY}.json.gz`, `${DAY}.og.png`]);
   assert.equal(fs.existsSync(path.join(out, `${DAY}.poster.png`)), false);
   assert.deepEqual(fs.readFileSync(path.join(out, `${DAY}.og.png`)), TINY_PNG);
+  // The same build drawn by older code (images.json without the render version): not copied either.
+  fs.writeFileSync(path.join(dir, 'days', DAY, 'images.json'), JSON.stringify({ poster: { asOf: model.asOf, bytes: TINY_PNG.length }, og: { asOf: model.asOf, bytes: TINY_PNG.length } }));
+  assert.deepEqual(writeBundle(dir, out).days[0].files.map((f) => f.file), [`${DAY}.json.gz`]);
+  assert.equal(fs.existsSync(path.join(out, `${DAY}.og.png`)), false);
   // Without images.json: an image older than day.json is another build's.
   fs.rmSync(path.join(dir, 'days', DAY, 'images.json'));
   const old = new Date(Date.now() - 3_600_000);

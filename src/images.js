@@ -5,7 +5,8 @@
 // pool they run in process, one at a time.
 // Day images (poster, og) are kept with the asOf of the model they were drawn from: live, in the day's
 // folder (FileDays.saveImage); replay, in memory. A complete day's image is served only when it was
-// drawn from the day's current build, else it is drawn again first. The day being built is drawn
+// drawn from the day's current build by this version of the drawing (IMAGE_RENDER in days.js), else it
+// is drawn again first. The day being built is drawn
 // again at most every 15 minutes. Token images are drawn on demand and kept in memory only, in a
 // bounded cache, so requests cannot fill the disk.
 import crypto from 'node:crypto';

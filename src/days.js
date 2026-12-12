@@ -13,6 +13,10 @@ import { DAY_RE } from './util.js';
 
 const CACHE_DAYS = 4;
 export const IMAGE_KINDS = ['poster', 'og'];
+// The version of what the day images show, recorded in images.json with each image. An image recorded
+// with another version, or none, was drawn by older code and is drawn again. Raise it when the
+// drawing changes. 2: the credit "Powered by Coingecko API" (12 Dec 2026).
+export const IMAGE_RENDER = 2;
 // Image files kept in memory (a poster is about 11 MB); the newest one is always kept.
 const IMAGE_CACHE_BYTES = 64_000_000;
 const gzipAsync = promisify(zlib.gzip);
@@ -216,7 +220,8 @@ class Base {
 }
 
 // A data folder's days/: day.json, names.json, tokens.json, complete, poster.png, og.png, and
-// images.json ({poster: {asOf, bytes}, og: {...}}: the build each image was drawn from).
+// images.json ({poster: {asOf, bytes, render}, og: {...}}: the build each image was drawn from, and
+// IMAGE_RENDER when it was drawn).
 export class FileDays extends Base {
   constructor(dataDir, { mode = 'live' } = {}) {
     super(mode);
@@ -294,13 +299,15 @@ export class FileDays extends Base {
   }
 
   // {buf, mtimeMs, asOf, afterModel} or null. asOf: the build the image was drawn from (images.json),
-  // null when not recorded; then afterModel tells whether the file is newer than day.json.
+  // null when not recorded; then afterModel tells whether the file is newer than day.json. An image
+  // that images.json records with another IMAGE_RENDER is older code's: asOf null, afterModel false.
   image(day, kind) {
     if (!DAY_RE.test(day) || !IMAGE_KINDS.includes(kind)) return null;
     const dir = path.join(this.dir, day);
     const img = this.files.read(path.join(dir, `${kind}.png`));
     if (!img) return null;
     const side = readJsonFile(path.join(dir, 'images.json'))?.[kind];
+    if (side && side.render !== IMAGE_RENDER) return { buf: img.buf, mtimeMs: img.mtimeMs, asOf: null, afterModel: false };
     const asOf = side && typeof side.asOf === 'string' && side.bytes === img.buf.length ? side.asOf : null;
     let afterModel = false;
     if (!asOf) {
@@ -326,7 +333,7 @@ export class FileDays extends Base {
     if (kept?.asOf && typeof asOf === 'string' && kept.asOf > asOf) return false;
     writeFileAtomic(file, buf);
     this.files.wrote(file, buf);
-    side[kind] = { asOf: typeof asOf === 'string' ? asOf : null, bytes: buf.length };
+    side[kind] = { asOf: typeof asOf === 'string' ? asOf : null, bytes: buf.length, render: IMAGE_RENDER };
     writeFileAtomic(sideFile, `${JSON.stringify(side)}\n`);
     return true;
   }

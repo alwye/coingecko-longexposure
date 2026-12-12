@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FileDays } from '../src/days.js';
+import { FileDays, IMAGE_RENDER } from '../src/days.js';
 import { Images, ImagesUnavailable, PARTIAL_IMAGE_MS, gate, imageEtag } from '../src/images.js';
 
 const DAY = '2026-12-06';
@@ -143,6 +143,26 @@ test('day images: a complete day is served only from its own build; the day bein
   assert.equal(r.calls.at(-1), 'poster');
   assert.equal(await images.day(DAY, 'banner'), null);
   assert.equal(await images.day('2026-12-05', 'poster'), null);
+});
+
+test('a complete day\'s image drawn by older code is drawn again, then served from the file', async () => {
+  const dir = dataDir();
+  const asOf = '2026-12-12T08:30:56Z';
+  writeDay(dir, { asOf, complete: true });
+  // As the data folder of 7 to 11 Dec 2026 has them: the same build, recorded with no render version.
+  const old = Buffer.from('og|old credit');
+  fs.writeFileSync(path.join(dir, 'days', DAY, 'og.png'), old);
+  fs.writeFileSync(path.join(dir, 'days', DAY, 'images.json'), JSON.stringify({ og: { asOf, bytes: old.length } }));
+  const r = stubRenderer();
+  const images = new Images({ days: new FileDays(dir), dataDir: dir, renderer: r });
+  const a = await images.day(DAY, 'og');
+  assert.equal(said(a), `og|${asOf}|true|`);
+  assert.equal(a.complete, true);
+  assert.deepEqual(r.calls, ['og']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'days', DAY, 'images.json'), 'utf8')).og, { asOf, bytes: a.buf.length, render: IMAGE_RENDER });
+  // Recorded with this version now: served as it is.
+  assert.equal(said(await images.day(DAY, 'og')), `og|${asOf}|true|`);
+  assert.deepEqual(r.calls, ['og']);
 });
 
 test('replay keeps drawn images in memory, and warm() draws what the recorded files lack', async () => {

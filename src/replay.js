@@ -50,8 +50,9 @@ function writeDays(dataDir, outDir, { only, includePartial }) {
     for (const kind of ['poster', 'og']) {
       const img = source.image(day, kind);
       const target = path.join(outDir, `${day}.${kind}.png`);
-      // Only an image drawn from the build bundled here (by images.json, else by being newer than
-      // day.json): an older build's poster would show other numbers. Without one, replay draws it.
+      // Only an image drawn from the build bundled here by this version of the drawing (by images.json,
+      // else by being newer than day.json): an older build's poster would show other numbers, and older
+      // code's another credit. Without one, replay draws it.
       if (img && (img.asOf ? img.asOf === files.model.asOf : img.afterModel)) {
         writeAtomic(target, img.buf);
         written.push({ file: `${day}.${kind}.png`, bytes: img.buf.length });
