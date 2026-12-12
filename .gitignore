@@ -14,3 +14,11 @@ data/
 *.log
 *.tmp
 .DS_Store
+
+# agent tooling (kept on disk, not published)
+.beads/
+.claude/
+.codex/
+.agents/
+AGENTS.md
+CLAUDE.md
