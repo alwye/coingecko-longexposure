@@ -600,8 +600,9 @@ export function renderFindings(root, model, { onToken, names = null } = {}) {
 
   if (Array.isArray(st.busiest) && st.busiest.length) root.append(busiestList(st.busiest, onToken, model));
 
+  // The volume list only once it covers most pools: no heading over an empty space.
   const vol = st.volume && st.volume.byVenue;
-  if (vol && Object.keys(vol).length) root.append(volumeList(st.volume));
+  if (vol && Object.keys(vol).length && volumeListed(st.volume)) root.append(volumeList(st.volume, model.complete !== false));
   root.append(creditLine('credit'));
 }
 
@@ -847,25 +848,27 @@ function busiestList(busiest, onToken, model) {
 /** Whether the first-day volume covers enough pools to list (at least 90% of them). */
 export const volumeListed = (volume) => !!volume && isNum(volume.firstDay) && isNum(volume.pools) && volume.pools > 0 && volume.firstDay >= 0.9 * volume.pools;
 
-function volumeList(volume) {
+// finished: the day is finished, so its count of pools read is not called "so far".
+function volumeList(volume, finished = true) {
   const wrap = el('section', 'volume');
   wrap.append(el('h3', 'label', 'First-day volume by where the token was born'));
-  // A list from a few of the pools would rank the venues by when their pools were read.
-  if (volumeListed(volume)) {
-    const entries = Object.entries(volume.byVenue).filter(([, v]) => isNum(v.usd)).sort((a, b) => b[1].usd - a[1].usd).slice(0, 8);
-    const ul = el('ul');
-    for (const [venue, v] of entries) {
-      const li = el('li');
-      li.append(el('span', null, S.venueName(venue)), el('b', null, fmtUsd(v.usd)), el('small', null, `${fmtInt(v.tokens)} tokens`));
-      ul.append(li);
-    }
-    wrap.append(ul);
+  const entries = Object.entries(volume.byVenue).filter(([, v]) => isNum(v.usd)).sort((a, b) => b[1].usd - a[1].usd).slice(0, 8);
+  const ul = el('ul');
+  for (const [venue, v] of entries) {
+    const li = el('li');
+    li.append(el('span', null, S.venueName(venue)), el('b', null, fmtUsd(v.usd)), el('small', null, `${fmtInt(v.tokens)} tokens`));
+    ul.append(li);
   }
-  if (isNum(volume.firstDay) && isNum(volume.pools)) {
-    const of = volume.firstDay >= volume.pools ? `all ${fmtInt(volume.pools)} pools` : `${fmtInt(volume.firstDay)} of ${fmtInt(volume.pools)} pools so far`;
-    wrap.append(el('p', 'aside', `Volume in each pool's first 24 hours, from Coingecko, for ${of}.`));
-  }
+  wrap.append(ul);
+  wrap.append(el('p', 'aside', volumeNote(volume, finished)));
   return wrap;
+}
+
+/** The line under the volume list: how many pools it covers ("so far" only while the day is not finished). */
+export function volumeNote(volume, finished = true) {
+  if (!volume || !isNum(volume.firstDay) || !isNum(volume.pools)) return '';
+  const of = volume.firstDay >= volume.pools ? `all ${fmtInt(volume.pools)} pools` : `${fmtInt(volume.firstDay)} of ${fmtInt(volume.pools)} pools${finished ? '' : ' so far'}`;
+  return `Volume in each pool's first 24 hours, from Coingecko, for ${of}.`;
 }
 
 /** The archive: every recorded day, newest first. */

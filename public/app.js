@@ -840,6 +840,17 @@ function fail(text) {
   document.documentElement.dataset.phase = 'failed';
 }
 
+// A way on from a page that is not in the record: a link to the newest day recorded, after the note.
+function failLink(days) {
+  const list = (days && days.days) || [];
+  const pick = list.find((d) => d.complete) || list[0];
+  if (!pick) return;
+  const a = document.createElement('a');
+  a.href = `/d/${pick.day}`;
+  a.textContent = `Open ${dateLong(pick.day)}`;
+  $('note').append(' ', a);
+}
+
 async function main() {
   app.route = parseRoute(location.pathname);
   document.documentElement.dataset.phase = 'loading';
@@ -871,6 +882,7 @@ async function main() {
   } catch (e) {
     if (e.status === 404 && app.route.kind === 'today') fail('Nothing has been read today yet. Try again in a few minutes.');
     else fail(e.status === 404 ? 'That day or token is not in the record.' : 'The day could not be loaded. Try again in a minute.');
+    if (e.status === 404) failLink(await daysP);
     return;
   }
 

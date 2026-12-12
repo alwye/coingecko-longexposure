@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {
   fmtInt, fmtPct, fmtDur, fmtDurShort, hhmm, dateLong, dateShort, fmtUsd, dayOver, headlines, survivalSeries, groupRows,
   afterMidnight, cappedOf, countText, findingLine, pastLine, pastShare, gapLines, busiestLine, groupHeads,
-  sortLine, birthRate, lastTradeCluster, clusterLine, tickerShare, tickerShareLine, tickerLine, volumeListed,
+  sortLine, birthRate, lastTradeCluster, clusterLine, tickerShare, tickerShareLine, tickerLine, volumeListed, volumeNote,
   tradeEnds, endWords, endsNote, chartSub, afterTrade, AFTER_CHECK, AFTER_LABEL, survivalNote,
 } from '../public/findings.js';
 import { fixtureDay } from './helpers/pipeline-day.js';
@@ -449,4 +449,10 @@ test('first-day volume is listed by venue only when it covers 90% of the pools',
   assert.equal(volumeListed({ pools: 0, firstDay: 0 }), false);
   assert.equal(volumeListed({ pools: 100 }), false);
   assert.equal(volumeListed(null), false);
+  // The line under the list: "so far" only while the day is not finished.
+  assert.equal(volumeNote({ pools: 48276, firstDay: 48276 }), "Volume in each pool's first 24 hours, from Coingecko, for all 48,276 pools.");
+  assert.equal(volumeNote({ pools: 100, firstDay: 95 }), "Volume in each pool's first 24 hours, from Coingecko, for 95 of 100 pools.");
+  assert.equal(volumeNote({ pools: 100, firstDay: 95 }, false), "Volume in each pool's first 24 hours, from Coingecko, for 95 of 100 pools so far.");
+  assert.equal(volumeNote({ pools: 100 }), '');
+  assert.equal(volumeNote(null), '');
 });
