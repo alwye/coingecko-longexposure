@@ -114,7 +114,7 @@ test('a day finished without its trade ends names the newest transaction everywh
   assert.deepEqual(busiestLine({ index: 0, sym: 'Blip', tx: 25, end: 6015, past: 0 }, forced), ['Blip', '25 transactions', 'newest transaction 10:01']);
   assert.equal(chartSub(endWords(forced)), 'Share of tokens with a transaction at or after each age, among tokens observed that long.');
   assert.equal(pastLine({ ...forced, past: [1] }), 'Still lit: the tokens that had a transaction in the hour after midnight.');
-  assert.equal(clusterLine({ ...clusterDay(), stats: forced.stats }), '70 tokens had their newest transaction 6 hours after birth. 60 of them had no transaction in the 4 hours before it.');
+  assert.equal(clusterLine({ ...clusterDay(), stats: forced.stats }), "The day's sharpest cluster of newest transactions: 70 tokens had their newest transaction in the same 5 minutes, 6 hours after birth, about 14 a minute against a median of at most 2 a minute in the half hour on each side. 60 of them had no transaction in the 4 hours before it.");
   assert.equal(afterTrade({ ...sixth, stats: { ...sixth.stats, ends: { pools: 0, readPools: 43831 } } }), null);
   // The same day with nearly every read pool's trade end (90%): the words of a finished day, no note.
   const read = { ...forced, stats: { ...forced.stats, ends: { pools: 27, readPools: 30 } } };
@@ -401,7 +401,9 @@ test('lastTradeCluster: the five minutes of age that stand out from the half hou
   const c = lastTradeCluster(clusterDay());
   // 60 idle tokens and 2 a minute: 70 in the window, against a median of 2 a minute around it.
   assert.deepEqual(c, { start: 360, minutes: 5, count: 70, median: 2, quiet: 60 });
-  assert.equal(clusterLine(clusterDay()), '70 tokens had their last trade 6 hours after birth. 60 of them had no transaction in the 4 hours before it.');
+  assert.equal(clusterLine(clusterDay()), "The day's sharpest cluster of last trades: 70 tokens had their last trade in the same 5 minutes, 6 hours after birth, about 14 a minute against a median of at most 2 a minute in the half hour on each side. 60 of them had no transaction in the 4 hours before it.");
+  // Nothing around it: a median of 0, said as it is.
+  assert.equal(clusterLine(clusterDay({ per: 0 })), "The day's sharpest cluster of last trades: 60 tokens had their last trade in the same 5 minutes, 6 hours after birth, about 12 a minute against a median of 0 a minute in the half hour on each side. 60 of them had no transaction in the 4 hours before it.");
   // Too few, or not far enough above the minutes around it: nothing.
   assert.equal(lastTradeCluster(clusterDay({ extra: 30 })), null);
   assert.equal(lastTradeCluster(clusterDay({ per: 20 })), null, '160 against 20 a minute is 8 times');
@@ -414,7 +416,7 @@ test('lastTradeCluster: the five minutes of age that stand out from the half hou
   const young = lastTradeCluster(clusterDay({ at: 100, from: 40, to: 160 }));
   assert.equal(young.start, 100);
   assert.equal(young.quiet, null);
-  assert.equal(clusterLine(clusterDay({ at: 100, from: 40, to: 160 })), '70 tokens had their last trade 1.7 hours after birth.');
+  assert.equal(clusterLine(clusterDay({ at: 100, from: 40, to: 160 })), "The day's sharpest cluster of last trades: 70 tokens had their last trade in the same 5 minutes, 1.7 hours after birth, about 14 a minute against a median of at most 2 a minute in the half hour on each side.");
   assert.equal(lastTradeCluster({ ...clusterDay(), act: undefined }).quiet, null);
   assert.equal(lastTradeCluster(null), null);
 });
