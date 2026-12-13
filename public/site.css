@@ -361,6 +361,9 @@ html[data-phase='failed'] .sub { display: none; }
   .groups table.data td { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 5px 0; border: 0; }
   .groups table.data td::before { content: attr(data-label); color: var(--faint); font: 600 10px/1.35 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; text-align: left; }
   .groups table.data td:empty { display: none; }
+  /* The survival table keeps its columns and scrolls sideways inside its box. */
+  .as-table .scroll { overflow-x: auto; }
+  .as-table table.data th:not(:first-child), .as-table table.data td { padding-left: 8px; padding-right: 8px; }
   .busiest ol { grid-template-columns: 1fr 1fr; gap: 0 18px; }
   .busiest b { font-size: 18px; }
   .busiest span { font-size: 12px; }

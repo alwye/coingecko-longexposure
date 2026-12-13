@@ -788,7 +788,10 @@ function survivalChart({ t, series }, narrow = false, words = TRADE_WORDS) {
     tb.append(tr);
   });
   table.append(thead, tb);
-  det.append(table);
+  // On a phone the table scrolls sideways in this box (site.css); the summary stays put.
+  const scroll = el('div', 'scroll');
+  scroll.append(table);
+  det.append(scroll);
   wrap.append(det);
   return wrap;
 }
