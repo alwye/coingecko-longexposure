@@ -1,6 +1,6 @@
 # Day stats, 7 to 12 December 2026
 
-Each file is the `stats` object of one day's `day.json`, as the server built it, copied on 13 Dec 2026 at 17:12 UTC and pretty-printed. Nothing in them was changed or left out. The same object is `stats` in `/api/day/YYYY-MM-DD`; its fields are listed under [Data API](../../README.md#data-api).
+Each file is the `stats` object of one day's `day.json`, as the server built it, copied on 13 Dec 2026 at 17:12 UTC and pretty-printed. Nothing in them was changed or left out. The same object is `stats` in `/api/day/YYYY-MM-DD`; its fields are listed under [Data API](../METHOD.md#data-api).
 
 They are the source of the day table and the volume figures in the [README](../../README.md#every-day-since). 6 December's stats are in its day model in `replay/2026-12-06.json.gz`.
 
