@@ -1,6 +1,6 @@
 // Reading the photograph: the trail under the pointer, the search field and the token card.
 import * as S from './style.js';
-import { fmtInt, fmtUsd, hhmm, dateLong, dayOver, afterMidnight, pastOf, cappedOf, countText, tickerLine, endWords, GROUP_LABEL, creditLine, postCredit } from './findings.js';
+import { fmtInt, fmtUsd, hhmm, dateLong, dayOver, afterMidnight, pastOf, cappedOf, countText, tickerLine, endWords, GROUP_LABEL, creditLine, withCredit } from './findings.js';
 
 const TAU = Math.PI * 2;
 const DAY = S.MINUTES_PER_DAY;
@@ -267,8 +267,8 @@ const shortMint = (mint) => (mint && mint.length > 12 ? `${mint.slice(0, 4)}…$
 /**
  * The X post for one token, from the card's facts and the day's stats, with the credit:
  * "ALTC: born 14:04 UTC on 6 December 2026, last trade 4 min later. One of 40,764 tokens born on Solana
- * that day. Powered by Coingecko API · transactions read on Solana." A token not read yet has no number
- * read on Solana, so its post credits Coingecko only.
+ * that day. Powered by Coingecko API (https://www.coingecko.com/en/api/) · transactions read on
+ * Solana." A token not read yet has no number read on Solana, so its post credits Coingecko only.
  * The span is written as the card writes it (durText), so the post and the card agree.
  */
 export function tokenPostText(model, prep, i, { sym = '', mint = '', detail = null } = {}) {
@@ -283,7 +283,7 @@ export function tokenPostText(model, prep, i, { sym = '', mint = '', detail = nu
     const { born, last } = lifeOf(model, prep, i, detail);
     text += `, ${w.last} ${durText(last - born)} later.`;
   }
-  return `${text} One of ${fmtInt(n)} tokens born on Solana that day${dayOver(model) ? '' : ' so far'}. ${postCredit(prep.end[i] >= 0)}`;
+  return withCredit(`${text} One of ${fmtInt(n)} tokens born on Solana that day${dayOver(model) ? '' : ' so far'}.`, prep.end[i] >= 0);
 }
 
 export const xIntent = (text, url) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;

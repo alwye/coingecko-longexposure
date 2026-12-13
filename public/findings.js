@@ -104,8 +104,33 @@ export const GROUP_LABEL = Object.freeze({ pump: 'pump.fun', launchpad: 'Other l
 export const ATTRIBUTION = Object.freeze({ text: 'Powered by Coingecko API', href: 'https://www.coingecko.com/en/api/' });
 export const SOLANA_CREDIT = 'Transactions read on Solana';
 
-/** The credit at the end of an X post; solana: the post has a number read on Solana. */
-export const postCredit = (solana = false) => `${ATTRIBUTION.text}${solana ? ' · transactions read on Solana' : ''}.`;
+/**
+ * The credit at the end of an X post, with the API's link as Derby's post gives it: "Powered by
+ * Coingecko API (https://www.coingecko.com/en/api/) · transactions read on Solana." solana: the post
+ * has a number read on Solana; link false: without the link.
+ */
+export const postCredit = (solana = false, link = true) => `${ATTRIBUTION.text}${link ? ` (${ATTRIBUTION.href})` : ''}${solana ? ' · transactions read on Solana' : ''}.`;
+
+// X counts a post to 280, each link as 23, and characters past U+10FF (CJK, emoji) as 2.
+export const X_LIMIT = 280;
+const X_LINK = 23;
+const LINK_RE = /https?:\/\/[^\s)]+/g;
+const xWeight = (s) => [...s].reduce((n, ch) => {
+  const c = ch.codePointAt(0);
+  return n + (c <= 0x10ff || (c >= 0x2000 && c <= 0x200d) || (c >= 0x2010 && c <= 0x201f) || (c >= 0x2032 && c <= 0x2037) ? 1 : 2);
+}, 0);
+
+/** The length X gives a post of this text and its own link (the intent's url, after a space). */
+export function xLength(text) {
+  const links = String(text).match(LINK_RE) || [];
+  return xWeight(String(text).replace(LINK_RE, '')) + links.length * X_LINK + 1 + X_LINK;
+}
+
+/** A post's text with the credit at its end: with the API's link while it fits X_LIMIT, else without. */
+export function withCredit(head, solana = false) {
+  const full = `${head} ${postCredit(solana)}`;
+  return xLength(full) <= X_LIMIT ? full : `${head} ${postCredit(solana, false)}`;
+}
 
 // ---------------------------------------------------------------- what the numbers say (pure)
 
