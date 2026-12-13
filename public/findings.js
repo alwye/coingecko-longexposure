@@ -460,10 +460,10 @@ export function lastTradeCluster(model, { min = 50, ratio = 10, side = 30, width
 
 /**
  * The cluster in words, for under the survival chart: "The day's sharpest cluster of last trades:
- * N tokens had their last trade in the same 5 minutes, 6 hours after birth, about R a minute against
- * a median of at most M a minute in the half hour on each side. Q of them had no transaction in the
- * 4 hours before it." ("newest transaction" on a day whose lines do not end at trades). '' when
- * there is none.
+ * N tokens had their last trade in the same 5 minutes, 6 hours after birth. That is about R a
+ * minute, against a median of at most M a minute in the half hour on each side. Q of them had no
+ * transaction in the 4 hours before their last trade." ("newest transaction" on a day whose lines
+ * do not end at trades). '' when there is none.
  */
 export function clusterLine(model) {
   const c = lastTradeCluster(model);
@@ -471,8 +471,8 @@ export function clusterLine(model) {
   const last = endWords(model).last;
   const around = c.median > 0 ? `a median of at most ${tenths(c.median)} a minute` : 'a median of 0 a minute';
   let s = `The day's sharpest cluster of ${last}s: ${fmtInt(c.count)} tokens had their ${last} in the same ${c.minutes} minutes, ` +
-    `${fmtDur(c.start + c.minutes / 2)} after birth, about ${fmtInt(c.count / c.minutes)} a minute against ${around} in the half hour on each side.`;
-  if (c.quiet > 0) s += ` ${fmtInt(c.quiet)} of them had no transaction in the 4 hours before it.`;
+    `${fmtDur(c.start + c.minutes / 2)} after birth. That is about ${fmtInt(c.count / c.minutes)} a minute, against ${around} in the half hour on each side.`;
+  if (c.quiet > 0) s += ` ${fmtInt(c.quiet)} of them had no transaction in the 4 hours before their ${last}.`;
   return s;
 }
 
