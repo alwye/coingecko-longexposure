@@ -267,3 +267,37 @@ test('imageEtag: one hash per Buffer, by content', () => {
   assert.notEqual(imageEtag(a), imageEtag(Buffer.from('png b')));
   assert.match(imageEtag(a), /^"[A-Za-z0-9_-]{22}"$/);
 });
+
+test('scripts/draw-images.mjs draws the stale day images into the data folder, once', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fixtureDataDir, TINY_PNG } = await import('./helpers/pipeline-day.js');
+  const { decodePng } = await import('../src/render/png.js');
+  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+  const run = (...args) => spawnSync(process.execPath, ['scripts/draw-images.mjs', ...args], { cwd: root, encoding: 'utf8', timeout: 120_000 });
+  assert.equal(run().status, 2);
+  assert.equal(run(dataDir()).status, 2);
+  // The day's images were drawn by older code (images.json records an older IMAGE_RENDER).
+  const { dir, model } = fixtureDataDir();
+  const side = path.join(dir, 'days', DAY, 'images.json');
+  const old = { asOf: model.asOf, bytes: TINY_PNG.length, render: IMAGE_RENDER - 1 };
+  fs.writeFileSync(side, JSON.stringify({ poster: old, og: old }));
+  const first = run(dir);
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /Drew 2 images\./);
+  const kept = JSON.parse(fs.readFileSync(side, 'utf8'));
+  for (const [kind, w, h] of [['poster', 2400, 3000], ['og', 1200, 630]]) {
+    const png = fs.readFileSync(path.join(dir, 'days', DAY, `${kind}.png`));
+    assert.deepEqual(kept[kind], { asOf: model.asOf, bytes: png.length, render: IMAGE_RENDER });
+    const img = decodePng(png);
+    assert.deepEqual([img.w, img.h], [w, h]);
+  }
+  // A replay of the folder now serves them as they are: nothing left to draw.
+  const days = new FileDays(dir, { mode: 'replay', keep: Infinity });
+  const images = new Images({ days, dataDir: null, mode: 'replay', renderer: { poster() { throw new Error('drawn again'); }, og() { throw new Error('drawn again'); }, token() {}, waiting: () => 0 } });
+  await images.warm();
+  assert.equal(images.status().rendered, 0);
+  assert.equal(images.status().failed, 0);
+  const second = run(dir);
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /Every complete day has its images\./);
+});

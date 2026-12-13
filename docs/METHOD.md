@@ -200,6 +200,7 @@ Node 22, ESM, no dependencies, no build step.
 - `public/find.js`: hover, search and the token card. `public/findings.js`: the numbers, the survival chart, the table and the busiest trails below the photograph. `public/share.js`: the X post, the poster as a JPEG and the time-lapse video.
 - `public/site.css`, `public/favicon.svg`.
 - `scripts/snapshot.mjs`: writes the replay bundle from a data folder (`npm run snapshot -- <data folder>`).
+- `scripts/draw-images.mjs`: draws the poster and share card of each complete day in a data folder whose stored ones are missing or drawn by older code, into the folder (`node scripts/draw-images.mjs <data folder>`), with no key and no network.
 - `scripts/import-prototype.mjs`: how 6 December was built: the prototype's recorded births and reads, plus the re-reads on Solana.
 - `scripts/trade-ends.mjs`: reads the trade ends of a finished day into a data folder (`node scripts/trade-ends.mjs --data <folder> --day YYYY-MM-DD`), 3 calls a second by default; 6 December's were read by a one-off job with the same methods. `scripts/deep-reread-2026-12-06.mjs`: the 6 December re-read of the capped pools, as it was run.
 - `scripts/make-atlas.mjs`: draws the glyph atlases in `assets/atlas` with headless Chrome, once.

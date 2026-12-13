@@ -103,7 +103,7 @@ Without a key, `npm start` stops with `COINGECKO_API_KEY is not set. Copy .env.e
 
 **Solana.** By default the server reads two public endpoints: `https://solana-rpc.publicnode.com` at 6 requests a second and `https://api.mainnet-beta.solana.com` at 1.5 (`SOLANA_RPC_URLS`, `SOLANA_RPC_RATES`). Public endpoints throttle and may block heavy use, and a day of reads and trade ends is about 230,000 calls (see **Solana load** under [Running it live](docs/METHOD.md#running-it-live)). To read only publicnode, or a keyed RPC, set `SOLANA_RPC_URLS`, for example `SOLANA_RPC_URLS=https://solana-rpc.publicnode.com`. A user and password in a URL go into an Authorization header, and the user, password, path and query values of every RPC URL are kept out of logs and `/healthz`.
 
-`npm run snapshot -- data` writes the finished days of a data folder into `replay/`, gzipped, with their posters (at most 20 MB in all). `npm run replay -- data` serves a data folder's days as recorded, without the tracker. Replay reads every day before it listens and keeps them all in memory, so no page waits for a day to load: about 40 MB of heap a day (269 MB for 6 to 12 Dec 2026, measured 13 Dec 2026). A day added while it runs is read on the first request that lists the days; restart it to read the day before any request.
+`npm run snapshot -- data` writes the finished days of a data folder into `replay/`, gzipped, with their posters (at most 20 MB in all). `npm run replay -- data` serves a data folder's days as recorded, without the tracker. Replay reads every day before it listens and keeps them all in memory, so no page waits for a day to load: about 40 MB of heap a day (269 MB for 6 to 12 Dec 2026, measured 13 Dec 2026). A day added while it runs is read on the first request that lists the days; restart it to read the day before any request. Replay keeps the images it draws in memory only, so it draws a day's missing or outdated poster and share card again at every start; `node scripts/draw-images.mjs data` draws them into the folder once.
 
 ### Docker
 
@@ -153,7 +153,7 @@ All the limits: [docs/METHOD.md](docs/METHOD.md#known-limits). What is left out,
 
 ## Tests
 
-`npm test` runs 311 tests with `node:test`, with no dependencies and no outbound calls. All 311 pass on Node 22.23.2 and 26.11.1 (13 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
+`npm test` runs 312 tests with `node:test`, with no dependencies and no outbound calls. All 312 pass on Node 22.23.2 and 26.11.1 (13 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
 
 ## More
 
