@@ -121,7 +121,11 @@ test('pages carry the title and the og and twitter meta of what they show', asyn
   const none = await request('/no/such/page');
   assert.equal(none.status, 404);
   assert.match(none.headers['content-type'], /^text\/html/);
-  assert.equal((await request('/about')).status, 200);
+  const about = await request('/about');
+  assert.equal(about.status, 200);
+  // A day's files are megabytes, and the page says so.
+  assert.match(about.text, /Each day is two JSON files anyone can read: .*\(2 to 3 MB\).*\(3 to 4 MB\)/);
+  assert.doesNotMatch(about.text, /small file/);
   // Replay has no live day.
   const today = await request('/today');
   assert.equal(today.status, 302);
