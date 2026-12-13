@@ -60,7 +60,7 @@ When the hand lands, only the 1,559 tokens that traded in the hour after midnigh
 
 ## Run it
 
-Needs Node 22.4 or later (tested on 22.23.2 and 26.11.1, 12 Dec 2026). There are no npm dependencies and no build step, so there is nothing to install.
+Needs Node 22.4 or later (tested on 22.23.2 and 26.11.1, 13 Dec 2026). There are no npm dependencies and no build step, so there is nothing to install.
 
 ### Replay: no key, no network
 
@@ -101,7 +101,7 @@ Without a key, `npm start` stops with `COINGECKO_API_KEY is not set. Copy .env.e
 
 ### Docker
 
-Build from this folder: the Dockerfile stops a build whose context is another folder, or that lets an env file or `data/` in.
+Not tested: the image has not been built yet (there was no Docker on the machine it was written on). Build from this folder: the Dockerfile stops a build whose context is another folder, or that lets an env file or `data/` in.
 
 ```sh
 docker build -t longexposure .
@@ -112,7 +112,7 @@ docker run -e COINGECKO_API_KEY -p 3000:3000 -v longexposure-data:/data longexpo
 
 The image is `node:22-alpine` with `HOST=0.0.0.0`, `PORT=3000` and `DATA_DIR=/data`. The entrypoint gives `/data` to the `node` user and runs the server as `node`.
 
-Hosting on Fly.io, live or replay only: see [Running it live](#running-it-live).
+Hosting on Fly.io, live or replay only, also not tested: see [Running it live](#running-it-live).
 
 ## How Coingecko API is used
 
@@ -228,7 +228,7 @@ Every JSON body starts with `attribution` ("Powered by Coingecko API"), `attribu
 
 ## Tests
 
-`npm test` runs 303 tests with `node:test`, with no dependencies and no outbound calls. All 303 pass on Node 22.23.2 and 26.11.1 (12 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
+`npm test` runs 303 tests with `node:test`, with no dependencies and no outbound calls. All 303 pass on Node 22.23.2 and 26.11.1 (13 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
 
 ## Running it live
 
@@ -238,7 +238,7 @@ Every JSON body starts with `attribution` ("Powered by Coingecko API"), `attribu
 
 ### Fly.io
 
-`fly.toml` runs one machine that never stops (`shared-cpu-2x`, 2 GB, for the poster render), with a 5 GB volume at `/data` (a day takes about 150 to 180 MB, measured 7 to 11 Dec 2026, so about four weeks fit) and a health check on `/livez`. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
+Not tested: neither `fly.toml` nor `fly.replay.toml` has been deployed yet. `fly.toml` runs one machine that never stops (`shared-cpu-2x`, 2 GB, for the poster render), with a 5 GB volume at `/data` (a day takes about 150 to 180 MB, measured 7 to 11 Dec 2026, so about four weeks fit) and a health check on `/livez`. Put your app name, a region and `PUBLIC_URL` in place of its placeholders first.
 
 ```sh
 fly apps create <name>
