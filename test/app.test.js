@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { runningServer, createApp } from '../src/app.js';
+import { runningServer, createApp, createReplayApp } from '../src/app.js';
+import { CACHE_DAYS } from '../src/days.js';
 import { createServer } from '../src/routes.js';
 import { writeBundle } from '../src/replay.js';
 import { fx, DAY, TINY_PNG, fixtureDataDir } from './helpers/pipeline-day.js';
@@ -98,4 +99,26 @@ test('live without a bundle: only the data folder', () => {
   const app = createApp({ dataDir, cg: {}, rpc: {}, bundleDir: path.join(dataDir, 'no-replay') });
   assert.deepEqual(app.recorded(), []);
   assert.deepEqual(app.days.list(), []);
+});
+
+test('replay keeps every recorded day: load() reads them all before the server listens; live keeps 4', () => {
+  const { dir } = fixtureDataDir();
+  const all = [DAY, '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'];
+  for (const d of all.slice(1)) fs.cpSync(path.join(dir, 'days', DAY), path.join(dir, 'days', d), { recursive: true });
+  const app = createReplayApp({ dir });
+  assert.equal(app.source, 'data folder');
+  assert.equal(app.days.keep, Infinity);
+  assert.deepEqual(app.load().map((d) => [d.day, d.ok]), all.map((d) => [d, true]));
+  assert.deepEqual([...app.days.cache.keys()], all);
+
+  // A replay bundle keeps every day it reads too.
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'lx-bundle-'));
+  writeBundle(dir, out);
+  const bundled = createReplayApp({ dir: out });
+  assert.equal(bundled.source, 'bundle');
+  assert.deepEqual(bundled.load().map((d) => [d.day, d.ok]), all.map((d) => [d, true]));
+  assert.equal(bundled.days.entries.size, all.length);
+
+  const live = createApp({ dataDir: dir, cg: {}, rpc: {}, bundleDir: path.join(dir, 'no-replay') });
+  assert.equal(live.days.keep, CACHE_DAYS);
 });

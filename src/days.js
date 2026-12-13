@@ -11,7 +11,9 @@ import { promisify } from 'node:util';
 import { head, tokenPayload } from './day.js';
 import { DAY_RE } from './util.js';
 
-const CACHE_DAYS = 4;
+// Days a live data folder keeps parsed in memory: the newest used. Replay keeps every day (keep:
+// Infinity) and loads them all before it listens (loadAll), so no request waits for a day to load.
+export const CACHE_DAYS = 4;
 export const IMAGE_KINDS = ['poster', 'og'];
 // The version of what the day images show, recorded in images.json with each image. An image recorded
 // with another version, or none, was drawn by older code and is drawn again. Raise it when the
@@ -140,15 +142,26 @@ function entryOf(day, { model, names, details, complete }, mode) {
 }
 
 class Base {
-  constructor(mode) {
+  constructor(mode, keep = CACHE_DAYS) {
     this.mode = mode;
+    this.keep = keep;
     this.cache = new Map(); // day -> {version, entry}
   }
 
   remember(day, version, entry) {
     this.cache.delete(day);
     this.cache.set(day, { version, entry });
-    while (this.cache.size > CACHE_DAYS) this.cache.delete(this.cache.keys().next().value);
+    while (this.cache.size > this.keep) this.cache.delete(this.cache.keys().next().value);
+  }
+
+  // Reads every day now (replay, before the server listens). With keep: Infinity they all stay in
+  // memory. Returns [{day, ok, ms}], oldest day first.
+  loadAll() {
+    return this.days().map((day) => {
+      const t0 = performance.now();
+      const ok = !!this.get(day);
+      return { day, ok, ms: Math.round(performance.now() - t0) };
+    });
   }
 
   cached(day, version) {
@@ -221,10 +234,11 @@ class Base {
 
 // A data folder's days/: day.json, names.json, tokens.json, complete, poster.png, og.png, and
 // images.json ({poster: {asOf, bytes, render}, og: {...}}: the build each image was drawn from, and
-// IMAGE_RENDER when it was drawn).
+// IMAGE_RENDER when it was drawn). keep: how many days stay parsed in memory (CACHE_DAYS; replay
+// passes Infinity).
 export class FileDays extends Base {
-  constructor(dataDir, { mode = 'live' } = {}) {
-    super(mode);
+  constructor(dataDir, { mode = 'live', keep = CACHE_DAYS } = {}) {
+    super(mode, keep);
     this.dir = path.join(dataDir, 'days');
     this.metas = new Map();
     this.indexes = new Map();

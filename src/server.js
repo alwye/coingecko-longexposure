@@ -26,6 +26,12 @@ if (replay) {
   app = createReplayApp({ dir, log });
   const health = app.health;
   app.health = () => ({ ...health(), blocked: blockedCalls() });
+  // Every day is read and kept before the server listens: a request never waits for one to load.
+  const t0 = performance.now();
+  const loaded = app.load();
+  const bad = loaded.filter((d) => !d.ok).map((d) => d.day);
+  const n = loaded.length - bad.length;
+  log.info(`Loaded ${n} recorded ${n === 1 ? 'day' : 'days'} in ${((performance.now() - t0) / 1000).toFixed(1)} s${bad.length ? `; not readable: ${bad.join(', ')}` : ''}.`);
   if (!app.days.list().length) {
     log.error(`No recorded days in ${dir}. Make a bundle with: npm run snapshot -- <data folder>`);
     process.exit(1);

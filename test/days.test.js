@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { FileDays, BundleDays, LayeredDays, ImageFiles, served, gzipOf, IMAGE_RENDER } from '../src/days.js';
+import { FileDays, BundleDays, LayeredDays, ImageFiles, served, gzipOf, IMAGE_RENDER, CACHE_DAYS } from '../src/days.js';
 import { writeBundle, bundleBytes } from '../src/replay.js';
 import { fx, DAY, TINY_PNG, fixtureDataDir, fixtureDay } from './helpers/pipeline-day.js';
 import { Store } from '../src/store.js';
@@ -75,6 +75,55 @@ test('FileDays: a rewritten day is read again; files of different builds wait fo
   store.markComplete(DAY);
   assert.equal(days.get(DAY).complete, true);
   assert.equal(days.latestComplete(), DAY);
+});
+
+// The fixture day copied under more dates: a data folder of len days, oldest first.
+function moreDays(dir, len) {
+  const all = Array.from({ length: len }, (_, i) => `2026-12-${String(6 + i).padStart(2, '0')}`);
+  for (const d of all.slice(1)) fs.cpSync(path.join(dir, 'days', DAY), path.join(dir, 'days', d), { recursive: true });
+  return all;
+}
+
+test('FileDays: live keeps the newest 4 days used; keep: Infinity keeps every day loadAll read', () => {
+  const { dir } = fixtureDataDir();
+  const all = moreDays(dir, 7);
+  const live = new FileDays(dir, { mode: 'live' });
+  assert.equal(live.keep, CACHE_DAYS);
+  assert.equal(CACHE_DAYS, 4);
+  assert.deepEqual(live.loadAll().map((d) => d.day), all);
+  assert.deepEqual([...live.cache.keys()], all.slice(-CACHE_DAYS));
+
+  const replay = new FileDays(dir, { mode: 'replay', keep: Infinity });
+  const loaded = replay.loadAll();
+  assert.deepEqual(loaded.map((d) => [d.day, d.ok]), all.map((d) => [d, true]));
+  assert.ok(loaded.every((d) => Number.isInteger(d.ms) && d.ms >= 0));
+  assert.equal(replay.cache.size, all.length);
+  // After the load, no request reads a day file again: pages, the day list, search and tokens.
+  let reads = 0;
+  const read = replay.read.bind(replay);
+  replay.read = (d) => {
+    reads++;
+    return read(d);
+  };
+  for (const d of [...all].reverse()) assert.equal(replay.get(d).day, d);
+  assert.equal(replay.list().length, all.length);
+  assert.ok(replay.find('a').length > 0);
+  assert.equal(replay.token(P.grad).mint, P.grad);
+  assert.equal(reads, 0);
+  // A day rewritten on disk is still read again.
+  const later = JSON.parse(fs.readFileSync(path.join(dir, 'days', all[0], 'complete'), 'utf8'));
+  fs.writeFileSync(path.join(dir, 'days', all[0], 'complete'), JSON.stringify({ ...later, again: true }));
+  assert.equal(replay.get(all[0]).day, all[0]);
+  assert.equal(reads, 1);
+});
+
+test('FileDays.loadAll: a day whose files do not read is reported and not kept', () => {
+  const { dir } = fixtureDataDir();
+  fs.mkdirSync(path.join(dir, 'days', '2026-12-07'));
+  fs.writeFileSync(path.join(dir, 'days', '2026-12-07', 'day.json'), '{');
+  const days = new FileDays(dir, { mode: 'replay', keep: Infinity });
+  assert.deepEqual(days.loadAll().map((d) => [d.day, d.ok]), [[DAY, true], ['2026-12-07', false]]);
+  assert.deepEqual([...days.cache.keys()], [DAY]);
 });
 
 test('writeBundle: complete days only, gzipped, the same bytes each time, read back by BundleDays', () => {

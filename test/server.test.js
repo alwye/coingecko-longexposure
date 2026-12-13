@@ -20,6 +20,7 @@ const UNKNOWN = 'So11111111111111111111111111111111111111112';
 let proc;
 let port;
 let data;
+let startLog = '';
 
 function request(pathname, { method = 'GET', headers = {} } = {}) {
   return new Promise((resolve, reject) => {
@@ -57,6 +58,7 @@ test.before(async () => {
       const m = /Long Exposure on http:\/\/127\.0\.0\.1:(\d+) \(replay\)/.exec(out);
       if (m) {
         clearTimeout(timer);
+        startLog = out;
         resolve(Number(m[1]));
       }
     };
@@ -271,6 +273,13 @@ test('replay listens on HOST=localhost (answered without a DNS query)', async ()
   } finally {
     p.kill('SIGTERM');
   }
+});
+
+test('replay reads every recorded day before it listens', () => {
+  const loaded = startLog.indexOf('Loaded 1 recorded day in ');
+  assert.ok(loaded >= 0, startLog);
+  assert.ok(loaded < startLog.indexOf('Long Exposure on http://'), startLog);
+  assert.match(startLog, /Loaded 1 recorded day in \d+\.\d s\.\n/);
 });
 
 test('health, static files, fonts, methods', async () => {

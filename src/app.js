@@ -77,13 +77,15 @@ export function createApp({ dataDir, cg, rpc, now = Date.now, log = quietLog, ba
 }
 
 // Recorded days with no network and no tracker: a replay bundle (replay/*.json.gz), or the days/ of a
-// data folder (read only: images it draws are kept in memory).
+// data folder (read only: images it draws are kept in memory). Every day stays in memory once read.
 export function createReplayApp({ dir, now = Date.now, log = quietLog, renderer = null }) {
   const isDataDir = fs.existsSync(path.join(dir, 'days'));
-  const days = isDataDir ? new FileDays(dir, { mode: 'replay' }) : new BundleDays(dir, { mode: 'replay' });
+  const days = isDataDir ? new FileDays(dir, { mode: 'replay', keep: Infinity }) : new BundleDays(dir, { mode: 'replay' });
   const images = new Images({ days, dataDir: null, mode: 'replay', log, now, renderer });
   return {
     mode: 'replay', dir, days, images, source: isDataDir ? 'data folder' : 'bundle',
+    // Reads every recorded day (server.js calls it before it listens): [{day, ok, ms}].
+    load: () => days.loadAll(),
     // Draws the day images the recorded files lack, in the background (render workers), after the
     // server has said where it listens.
     start() {
