@@ -1,6 +1,6 @@
 # Long Exposure
 
-Every token born on Solana in a day, as one long-exposure photograph: about 40,000 to 50,000 a day, and half make their last trade of the day within 3 minutes.
+Every token born on Solana in a day, as one long-exposure photograph: about 40,000 to 52,000 a day, and half make their last trade of the day within 3 minutes.
 
 Each token is a line of light around a 24-hour circle, from its first pool to its last trade of the day, brighter where it traded more. Births come from the Coingecko API; every pool's transactions and last trade are read on Solana. [Powered by Coingecko API](https://www.coingecko.com/en/api/)
 
@@ -29,7 +29,7 @@ From `/api/day/2026-12-06` in the replay (built 7 Dec 2026 18:46 UTC):
 
 ### Every day since
 
-Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 12 Dec 2026). That data folder is not in this repo; the replay has 6 December only. 12 December was not finished.
+Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 13 Dec 2026). That data folder is not in this repo; the replay has 6 December only.
 
 | Day | Born | Half went quiet within (to the last trade) | Traded in the hour after midnight | Pools with a trade end |
 | --- | ---: | ---: | ---: | ---: |
@@ -39,13 +39,14 @@ Each finished day the server has recorded on the author's Mac, from that day's `
 | 9 Dec ³ | 44,039 | 9.2 min | 1,494 (3.4%) | 30,393 of 46,944 |
 | 10 Dec ⁴ | 45,828 | 2.3 min | 1,496 (3.3%) | 49,471 of 49,476 |
 | 11 Dec | 50,664 | 2.0 min | 1,698 (3.4%) | 54,498 of 54,511 |
+| 12 Dec | 51,582 | 1.7 min | 1,656 (3.2%) | 55,496 of 55,507 |
 
 1. Read after the day from the prototype's records, with fewer signatures per pool (see [Known limits](#known-limits)). This is the day in `replay/`.
 2. Partly read after the fact: the server first ran at 07:28 UTC on 7 Dec, and was down from 07:50 to 11:57 and from 13:18 to 15:41 UTC.
 3. A bug held the trade ends back (fixed in 53de88c). They were read late on 10 Dec, when publicnode no longer had the day's first hours, so about 18,500 pools (16,551 with no trade end and 1,955 whose trade end did not settle it) end at their newest transaction. The median is longer, and the hour-after-midnight count is partly from reads.
 4. Most pump.fun curves had a transaction between 23:30 and 24:00 UTC that day. The columns count to the last trade, and the trade ends show no such rise (see [Known limits](#known-limits)).
 
-8, 10 and 11 December were recorded through by this server, 10 December with two restarts of under 5 minutes. Volume in each pool's first 24 hours, from Coingecko `pools/multi`, added up to $1.82B on 7 Dec, $1.95B on 8 Dec, $1.76B on 9 Dec and $1.80B on 10 Dec, read for every pool of those days.
+8, 10, 11 and 12 December were recorded through by this server, 10 December with two restarts of under 5 minutes and 12 December with one of under 10 seconds. Volume in each pool's first 24 hours, from Coingecko `pools/multi`, added up to $1.82B on 7 Dec, $1.95B on 8 Dec, $1.76B on 9 Dec and $1.80B on 10 Dec, read for every pool of those days.
 
 [Powered by Coingecko API](https://www.coingecko.com/en/api/) · transactions read on Solana
 
@@ -233,7 +234,7 @@ Every JSON body starts with `attribution` ("Powered by Coingecko API"), `attribu
 
 **Solana load**, computed from 6 Dec's reads with this schedule: about 145,000 token reads and 160,000 `getSignaturesForAddress` calls on pools, about 10,000 on mints, about 300 `getMultipleAccounts` (3,175 new PumpSwap pools, 10 a call) and about 800 `getTransaction` (the 6 Dec re-read of the hour after midnight made 776 checks, measured 7 Dec, logs not kept; 389 of them were the burn, by the re-read records, which are not in this repo). That is about 2 calls a second on average. The day-end reads, about 44,000 calls due at 01:00 UTC, take about an hour and a half at the default 7.5 requests a second. The trade ends of 6 Dec's 43,822 pools are about 59,600 calls more (about 36,000 signature reads on pump.fun curves, 8,097 on other pools and 15,544 `getTransaction`, counted from that day's trade-end records, which are not in this repo), about 2.2 hours at 7.5 a second.
 
-**History.** publicnode keeps a moving window of signatures: 31 to 38 hours, measured 7 to 11 Dec 2026 (about 37.6 h on 7 Dec, 31 h on 10 Dec, 34 h on 11 Dec). For anything older it returns a short page, with no error. So a day's first trades can drop out of it from about 07:00 UTC the next day, and the trade ends, read from 01:02 UTC, must reach the day's oldest pools by then. They go ahead of the 2-hour and 8-hour reads from 06:00 UTC, and the day is finished at 12:00 UTC in any case; a pool without a trade end by then keeps its read's newest transaction. On 7, 8, 10 and 11 Dec the trade ends were read from about 04:00 to 08:00 UTC, and each day was finished between 07:47 and 08:31 UTC.
+**History.** publicnode keeps a moving window of signatures: 31 to 38 hours, measured 7 to 11 Dec 2026 (about 37.6 h on 7 Dec, 31 h on 10 Dec, 34 h on 11 Dec). For anything older it returns a short page, with no error. So a day's first trades can drop out of it from about 07:00 UTC the next day, and the trade ends, read from 01:02 UTC, must reach the day's oldest pools by then. They go ahead of the 2-hour and 8-hour reads from 06:00 UTC, and the day is finished at 12:00 UTC in any case; a pool without a trade end by then keeps its read's newest transaction. On 7, 8, 10, 11 and 12 Dec the trade ends were read from about 04:00 to 08:15 UTC, and each day was finished between 07:47 and 08:35 UTC.
 
 ### Fly.io
 
