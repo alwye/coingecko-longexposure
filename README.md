@@ -31,7 +31,7 @@ From `/api/day/2026-12-06` in the replay (built 7 Dec 2026 18:46 UTC):
 
 ### Every day since
 
-Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 13 Dec 2026). That data folder is not in this repo; `npm run replay` has 6 December only. The hosted site serves every day in the table: each date links to its page there.
+Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 13 Dec 2026). That data folder is not in this repo; `npm run replay` has 6 December only. The hosted site serves every day in the table: each date links to its page there. The `stats` of each day from 7 December on are in [docs/days/](docs/days/), the source of this table and of the volume figures below; 6 December's are in `replay/`.
 
 | Day | Born | Half went quiet within (to the last trade) | Traded in the hour after midnight | Pools with a trade end |
 | --- | ---: | ---: | ---: | ---: |

@@ -1,0 +1,376 @@
+{
+  "born": 45165,
+  "read": 45165,
+  "pumpfun": 39889,
+  "graduated": 552,
+  "pastMidnight": 1593,
+  "pastWindowMin": 60,
+  "quiet10": 30330,
+  "quiet60": 37701,
+  "medianMin": 2.1,
+  "capped": 3774,
+  "ends": {
+    "pools": 48241,
+    "readPools": 48260
+  },
+  "afterTrade": {
+    "tokens": 30418,
+    "medianMinTx": 13.9,
+    "pastTx": 1991,
+    "byGroup": {
+      "pump": {
+        "tokens": 27933,
+        "medianMinTx": 13.5,
+        "pastTx": 1804
+      },
+      "launchpad": {
+        "tokens": 634,
+        "medianMinTx": 22,
+        "pastTx": 86
+      },
+      "direct": {
+        "tokens": 1851,
+        "medianMinTx": 18.7,
+        "pastTx": 101
+      }
+    }
+  },
+  "byGroup": {
+    "pump": {
+      "born": 39889,
+      "read": 39889,
+      "medianMin": 1.6,
+      "quiet60": 33602,
+      "pastMidnight": 1422,
+      "graduated": 552
+    },
+    "launchpad": {
+      "born": 2577,
+      "read": 2577,
+      "medianMin": 18.7,
+      "quiet60": 2061,
+      "pastMidnight": 81
+    },
+    "direct": {
+      "born": 2699,
+      "read": 2699,
+      "medianMin": 12.8,
+      "quiet60": 2038,
+      "pastMidnight": 90
+    }
+  },
+  "survival": {
+    "t": [
+      1,
+      5,
+      15,
+      30,
+      60,
+      120,
+      240,
+      480
+    ],
+    "all": {
+      "observed": [
+        45139,
+        45021,
+        44705,
+        44222,
+        43424,
+        41416,
+        36592,
+        26852
+      ],
+      "trading": [
+        27960,
+        18176,
+        12642,
+        9780,
+        7037,
+        5191,
+        3800,
+        1887
+      ],
+      "share": [
+        0.6194,
+        0.4037,
+        0.2828,
+        0.2212,
+        0.1621,
+        0.1253,
+        0.1038,
+        0.0703
+      ]
+    },
+    "pump": {
+      "observed": [
+        39867,
+        39765,
+        39481,
+        39050,
+        38350,
+        36595,
+        32278,
+        23717
+      ],
+      "trading": [
+        23265,
+        14470,
+        9984,
+        7718,
+        5924,
+        4553,
+        3328,
+        1750
+      ],
+      "share": [
+        0.5836,
+        0.3639,
+        0.2529,
+        0.1976,
+        0.1545,
+        0.1244,
+        0.1031,
+        0.0738
+      ]
+    },
+    "launchpad": {
+      "observed": [
+        2577,
+        2569,
+        2549,
+        2517,
+        2457,
+        2323,
+        2038,
+        1368
+      ],
+      "trading": [
+        2270,
+        1792,
+        1382,
+        1051,
+        480,
+        219,
+        141,
+        66
+      ],
+      "share": [
+        0.8809,
+        0.6975,
+        0.5422,
+        0.4176,
+        0.1954,
+        0.0943,
+        0.0692,
+        0.0482
+      ]
+    },
+    "direct": {
+      "observed": [
+        2695,
+        2687,
+        2675,
+        2655,
+        2617,
+        2498,
+        2276,
+        1767
+      ],
+      "trading": [
+        2425,
+        1914,
+        1276,
+        1011,
+        633,
+        419,
+        331,
+        71
+      ],
+      "share": [
+        0.8998,
+        0.7123,
+        0.477,
+        0.3808,
+        0.2419,
+        0.1677,
+        0.1454,
+        0.0402
+      ]
+    }
+  },
+  "busiest": [
+    {
+      "index": 29488,
+      "sym": "SANTAHAT",
+      "tx": 70279,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 25329,
+      "sym": "POPPY",
+      "tx": 49791,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 25341,
+      "sym": "Poppy",
+      "tx": 49379,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 1927,
+      "sym": "BITCOINER",
+      "tx": 41385,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 36755,
+      "sym": "Capi",
+      "tx": 40163,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 38331,
+      "sym": "NET",
+      "tx": 29321,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 33804,
+      "sym": "Quantism",
+      "tx": 20594,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 9315,
+      "sym": "LAURA",
+      "tx": 17627,
+      "end": 13479,
+      "past": 0,
+      "capped": 1
+    },
+    {
+      "index": 34221,
+      "sym": "MIM",
+      "tx": 16031,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 33302,
+      "sym": "MIAOMIAO",
+      "tx": 16017,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 24429,
+      "sym": "GTA 7 VII",
+      "tx": 14969,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 16676,
+      "sym": "HIGHER",
+      "tx": 14791,
+      "end": 10256,
+      "past": 0,
+      "capped": 1
+    }
+  ],
+  "volume": {
+    "pools": 48276,
+    "firstDay": 48276,
+    "usd": 1818175035,
+    "byVenue": {
+      "pump-fun": {
+        "usd": 156171904,
+        "tokens": 39889
+      },
+      "pumpswap": {
+        "usd": 1260720955,
+        "tokens": 1800
+      },
+      "raydium": {
+        "usd": 102962,
+        "tokens": 67
+      },
+      "meteora-dbc": {
+        "usd": 237865636,
+        "tokens": 1838
+      },
+      "fluxbeam": {
+        "usd": 511355,
+        "tokens": 95
+      },
+      "raydium-launchlab": {
+        "usd": 767584,
+        "tokens": 321
+      },
+      "stonkfun": {
+        "usd": 1232896,
+        "tokens": 261
+      },
+      "meteora-damm-v2": {
+        "usd": 114985038,
+        "tokens": 571
+      },
+      "orca": {
+        "usd": 164596,
+        "tokens": 91
+      },
+      "letsbonk-fun": {
+        "usd": 307349,
+        "tokens": 56
+      },
+      "raydium-clmm": {
+        "usd": 45078836,
+        "tokens": 65
+      },
+      "moonshot": {
+        "usd": 8800,
+        "tokens": 10
+      },
+      "bags-fm": {
+        "usd": 238693,
+        "tokens": 87
+      },
+      "moonit": {
+        "usd": 22,
+        "tokens": 4
+      },
+      "meteora": {
+        "usd": 18408,
+        "tokens": 9
+      },
+      "meteora-dlmm-pro": {
+        "usd": 1,
+        "tokens": 1
+      }
+    }
+  },
+  "leftOut": {
+    "listed": 18,
+    "migration": 21,
+    "older": 36
+  }
+}

@@ -1,0 +1,372 @@
+{
+  "born": 44039,
+  "read": 44039,
+  "pumpfun": 38818,
+  "graduated": 552,
+  "pastMidnight": 1494,
+  "pastWindowMin": 60,
+  "quiet10": 22588,
+  "quiet60": 34399,
+  "medianMin": 9.2,
+  "capped": 5597,
+  "ends": {
+    "pools": 30393,
+    "readPools": 46944
+  },
+  "afterTrade": {
+    "tokens": 10238,
+    "medianMinTx": 13.7,
+    "pastTx": 2174,
+    "byGroup": {
+      "pump": {
+        "tokens": 9717,
+        "medianMinTx": 12.5,
+        "pastTx": 1907
+      },
+      "launchpad": {
+        "tokens": 98,
+        "medianMinTx": 43.5,
+        "pastTx": 164
+      },
+      "direct": {
+        "tokens": 423,
+        "medianMinTx": 303.2,
+        "pastTx": 103
+      }
+    }
+  },
+  "byGroup": {
+    "pump": {
+      "born": 38818,
+      "read": 38818,
+      "medianMin": 7.5,
+      "quiet60": 32204,
+      "pastMidnight": 1269,
+      "graduated": 552
+    },
+    "launchpad": {
+      "born": 2483,
+      "read": 2483,
+      "medianMin": 42.2,
+      "quiet60": 1341,
+      "pastMidnight": 149
+    },
+    "direct": {
+      "born": 2738,
+      "read": 2738,
+      "medianMin": 297.1,
+      "quiet60": 854,
+      "pastMidnight": 76
+    }
+  },
+  "survival": {
+    "t": [
+      1,
+      5,
+      15,
+      30,
+      60,
+      120,
+      240,
+      480
+    ],
+    "all": {
+      "observed": [
+        43998,
+        43877,
+        43525,
+        43033,
+        42035,
+        39538,
+        36763,
+        28003
+      ],
+      "trading": [
+        32415,
+        26263,
+        16882,
+        11767,
+        9138,
+        6789,
+        5271,
+        3037
+      ],
+      "share": [
+        0.7367,
+        0.5986,
+        0.3879,
+        0.2734,
+        0.2174,
+        0.1717,
+        0.1434,
+        0.1085
+      ]
+    },
+    "pump": {
+      "observed": [
+        38781,
+        38668,
+        38347,
+        37905,
+        37024,
+        34825,
+        32470,
+        24839
+      ],
+      "trading": [
+        27557,
+        21930,
+        13058,
+        8280,
+        6235,
+        4606,
+        3425,
+        1792
+      ],
+      "share": [
+        0.7106,
+        0.5671,
+        0.3405,
+        0.2184,
+        0.1684,
+        0.1323,
+        0.1055,
+        0.0721
+      ]
+    },
+    "launchpad": {
+      "observed": [
+        2481,
+        2479,
+        2458,
+        2415,
+        2333,
+        2141,
+        1928,
+        1339
+      ],
+      "trading": [
+        2266,
+        1932,
+        1673,
+        1419,
+        1041,
+        516,
+        385,
+        275
+      ],
+      "share": [
+        0.9133,
+        0.7793,
+        0.6806,
+        0.5876,
+        0.4462,
+        0.241,
+        0.1997,
+        0.2054
+      ]
+    },
+    "direct": {
+      "observed": [
+        2736,
+        2730,
+        2720,
+        2713,
+        2678,
+        2572,
+        2365,
+        1825
+      ],
+      "trading": [
+        2592,
+        2401,
+        2151,
+        2068,
+        1862,
+        1667,
+        1461,
+        970
+      ],
+      "share": [
+        0.9474,
+        0.8795,
+        0.7908,
+        0.7623,
+        0.6953,
+        0.6481,
+        0.6178,
+        0.5315
+      ]
+    }
+  },
+  "busiest": [
+    {
+      "index": 18005,
+      "sym": "JOSE",
+      "tx": 59558,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 12228,
+      "sym": "®️",
+      "tx": 45759,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 20888,
+      "sym": "Pumpball",
+      "tx": 41488,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 37603,
+      "sym": "QNTS",
+      "tx": 39702,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 10329,
+      "sym": "LDR",
+      "tx": 38597,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 29049,
+      "sym": "Patchup",
+      "tx": 33295,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 28276,
+      "sym": "401K",
+      "tx": 32553,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 9056,
+      "sym": "Retail",
+      "tx": 30477,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 37133,
+      "sym": "EXPERIMENT",
+      "tx": 29471,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 789,
+      "sym": "NEW",
+      "tx": 26834,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 31616,
+      "sym": "TYRION",
+      "tx": 21031,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 388,
+      "sym": "Cloudfart",
+      "tx": 20624,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    }
+  ],
+  "volume": {
+    "pools": 46994,
+    "firstDay": 46994,
+    "usd": 1759497131,
+    "byVenue": {
+      "meteora-dbc": {
+        "usd": 212384635,
+        "tokens": 1772
+      },
+      "pump-fun": {
+        "usd": 144080702,
+        "tokens": 38818
+      },
+      "pumpswap": {
+        "usd": 1238102591,
+        "tokens": 1861
+      },
+      "meteora-damm-v2": {
+        "usd": 121678879,
+        "tokens": 556
+      },
+      "raydium-launchlab": {
+        "usd": 940734,
+        "tokens": 371
+      },
+      "letsbonk-fun": {
+        "usd": 139699,
+        "tokens": 38
+      },
+      "stonkfun": {
+        "usd": 500420,
+        "tokens": 169
+      },
+      "bags-fm": {
+        "usd": 620989,
+        "tokens": 118
+      },
+      "moonshot": {
+        "usd": 9063,
+        "tokens": 8
+      },
+      "raydium-clmm": {
+        "usd": 40345685,
+        "tokens": 56
+      },
+      "fluxbeam": {
+        "usd": 444631,
+        "tokens": 83
+      },
+      "orca": {
+        "usd": 67335,
+        "tokens": 71
+      },
+      "raydium": {
+        "usd": 181452,
+        "tokens": 103
+      },
+      "moonit": {
+        "usd": 23,
+        "tokens": 7
+      },
+      "meteora": {
+        "usd": 294,
+        "tokens": 8
+      }
+    }
+  },
+  "leftOut": {
+    "listed": 22,
+    "migration": 31,
+    "older": 42
+  }
+}
