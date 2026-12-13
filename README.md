@@ -6,6 +6,8 @@ Each token is a line of light around a 24-hour circle, from its first pool to it
 
 For writers and researchers who need a daily, citable number and a picture to post.
 
+Live: https://longexposure.darkarbs.com. It replays the days recorded since 6 December 2026 and opens on the newest. 6 December, the day described below, is at https://longexposure.darkarbs.com/d/2026-12-06.
+
 Run the recorded day with no key: `npm run replay` (see [Run it](#run-it)).
 
 Built for Long Tail (Coingecko API x Superteam), Analytics, Data & Media, after its 1 Dec 2026 start: a prototype recorded 6 December 2026, and this repo's first commit is from 7 Dec 2026.
