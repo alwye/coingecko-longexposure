@@ -863,6 +863,14 @@ async function main() {
     capped: (match) => (app.model && match.day === app.model.day && Number.isInteger(match.index) ? cappedOf(app.model, match.index) : null),
   });
   const daysP = getJSON('/api/days').catch(() => null);
+  if (app.route.kind === 'none') {
+    // A path the server does not know (its 404): the note and the way on, as for a missing day.
+    fail('That page is not here.');
+    app.days = await daysP;
+    setDaysNav();
+    failLink(app.days);
+    return;
+  }
   let model, token = null;
   try {
     if (app.route.kind === 'token') {

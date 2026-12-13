@@ -7,12 +7,17 @@ import { fmtInt, dateLong, hhmm, afterMidnight, findingLine, pastLine, pastShare
 
 // ---------------------------------------------------------------- routes and links (pure)
 
+/**
+ * The page a path shows: 'latest' (the newest finished day) only at / and /index.html, as the server
+ * serves them; any other path the server answers with this page (its 404) is 'none'.
+ */
 export function parseRoute(path) {
   let m;
+  if (path === '/' || path === '/index.html') return { kind: 'latest' };
   if (path === '/today' || path === '/today/') return { kind: 'today' };
   if ((m = path.match(/^\/d\/(\d{4}-\d\d-\d\d)\/?$/))) return { kind: 'day', day: m[1] };
   if ((m = path.match(/^\/t\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/))) return { kind: 'token', mint: m[1] };
-  return { kind: 'latest' };
+  return { kind: 'none' };
 }
 
 /** A day still in progress: not finished, and its 24 hours have not passed (births are not final). */

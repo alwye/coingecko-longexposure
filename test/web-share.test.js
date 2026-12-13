@@ -11,8 +11,9 @@ test('parseRoute reads the page paths', () => {
   assert.deepEqual(parseRoute('/today'), { kind: 'today' });
   assert.deepEqual(parseRoute('/d/2026-12-06'), { kind: 'day', day: '2026-12-06' });
   assert.deepEqual(parseRoute('/t/9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump'), { kind: 'token', mint: '9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump' });
-  assert.deepEqual(parseRoute('/t/not-a-mint'), { kind: 'latest' });
-  assert.deepEqual(parseRoute('/d/2026-12-6'), { kind: 'latest' });
+  assert.deepEqual(parseRoute('/index.html'), { kind: 'latest' });
+  // Any other path is not a page: it does not play the newest day.
+  for (const p of ['/t/not-a-mint', '/d/2026-12-6', '/nope', '/nope/', '/d/', '/today/x', '/index.htm', '//']) assert.deepEqual(parseRoute(p), { kind: 'none' }, p);
 });
 
 test('the day post carries the finding, built from stats', () => {
