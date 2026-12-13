@@ -88,6 +88,17 @@ export function tradeEnds(model) {
 /** "traded", or "had a transaction" where the lines do not end at trades yet. */
 const did = (model) => (tradeEnds(model) ? 'traded' : 'had a transaction');
 
+/**
+ * The median sentence of the og card: on a day whose lines end at the newest transaction, with that
+ * measure, as the meta and the X post say it (public/findings.js shareFinding). The card has no other
+ * word on where the lines end.
+ */
+export function medianLine(model) {
+  const min = model?.stats?.medianMin;
+  if (!Number.isFinite(min)) return '';
+  return `Half went quiet within ${medianText(min)}${tradeEnds(model) ? '' : ', counted to their newest transaction'}.`;
+}
+
 const PICTO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍︎️⃣]/gu;
 
 /**
@@ -325,6 +336,8 @@ export function posterLayout(model, names) {
   const lede = linesAt(balance(ledeText, TEXT.posterLede, leftW), TEXT.posterLede, L.margin, top + capOf(TEXT.posterLede));
   texts.push(...lede);
   const sub = [];
+  // Short here: the how-to beside it says where the lines end, and a longer line would push out the
+  // count after midnight.
   if (Number.isFinite(st.medianMin)) sub.push(`Half went quiet within ${medianText(st.medianMin)}.`);
   if (Number.isFinite(st.pastMidnight) && !until) sub.push(`${fmtInt(st.pastMidnight)} ${did(model)} ${afterMidnight(st)}.`);
   // One sentence to a line (a long one wraps), clear of the credit line: the last give way first.
@@ -394,7 +407,7 @@ export function ogLayout(model) {
   texts.push(...lede);
   // One finding: how fast most went quiet, else how many kept going past midnight.
   let finding = null;
-  if (Number.isFinite(st.medianMin)) finding = `Half went quiet within ${medianText(st.medianMin)}.`;
+  if (Number.isFinite(st.medianMin)) finding = medianLine(model);
   else if (Number.isFinite(st.pastMidnight) && !until) finding = `${fmtInt(st.pastMidnight)} ${did(model)} ${afterMidnight(st)}.`;
   const found = finding ? linesAt(balance(finding, TEXT.sideFinding, colW), TEXT.sideFinding, S.column, lede[lede.length - 1].y + S.findingGap) : [];
   // Births that were not read, just above the credit. The note qualifies the big number, so when

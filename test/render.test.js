@@ -284,6 +284,11 @@ test('a day whose trade ends are not read yet says "newest transaction" on the p
   const og = ogLayout({ ...m, stats: { ...m.stats, medianMin: null } });
   checkLayout(og);
   assert.match(og.texts.map((t) => t.text).join(' '), /had a transaction in the hour after midnight\./);
+  // The og card's median names its measure; the poster's stays short (its how-to says it).
+  const ogMedian = ogLayout(m);
+  checkLayout(ogMedian);
+  assert.match(ogMedian.texts.map((t) => t.text).join(' '), new RegExp(`Half went quiet within ${medianText(full.stats.medianMin)}, counted to their newest transaction\\.`));
+  assert.match(words, new RegExp(`Half went quiet within ${medianText(full.stats.medianMin)}\\.`));
   const val = (f, label) => f.find((x) => x.label === label)?.value;
   const quiet = m.past.findIndex((p, i) => !p && m.end[i] > m.born[i] + 600);
   const facts = tokenFacts(m, quiet);
@@ -309,6 +314,15 @@ test('a day finished without its trade ends says "newest transaction" on the pos
   assert.doesNotMatch(words, /last trade|traded|so far/);
   // The og shows the count after midnight when there is no median.
   assert.match(ogLayout({ ...m, stats: { ...m.stats, medianMin: null } }).texts.map((t) => t.text).join(' '), /had a transaction in the hour after midnight\./);
+  // With a median, the og names its measure (9 Dec 2026: 9.2 minutes), fits its column, and the
+  // poster keeps its short line and the count after midnight.
+  const nine = { ...m, stats: { ...m.stats, medianMin: 9.2 } };
+  const og = ogLayout(nine);
+  checkLayout(og);
+  assert.match(og.texts.map((t) => t.text).join(' '), /Half went quiet within 9\.2 minutes, counted to their newest transaction\./);
+  const p9 = posterLayout(nine, names).texts.map((t) => t.text).join(' ');
+  assert.match(p9, /Half went quiet within 9\.2 minutes\. .*had a transaction in the hour after midnight\./);
+  assert.doesNotMatch(p9, /counted to/);
   const val = (f, label) => f.find((x) => x.label === label)?.value;
   const quiet = m.past.findIndex((p, i) => !p && m.end[i] > m.born[i] + 600);
   assert.equal(val(tokenFacts(m, quiet), 'Newest transaction'), `${hhmm(m.end[quiet])} UTC`);
@@ -317,6 +331,7 @@ test('a day finished without its trade ends says "newest transaction" on the pos
   const ended = { ...m, stats: { ...m.stats, ends: { pools: 810, readPools: 900 } } };
   assert.equal(tradeEnds(ended), true);
   assert.match(posterLayout(ended, names).texts.map((t) => t.text).join(' '), /from its first pool to its last trade\./);
+  assert.doesNotMatch(ogLayout(ended).texts.map((t) => t.text).join(' '), /counted to/);
 });
 
 test('ticker labels: emoji dropped, other scripts and look-alikes shown as the short mint', () => {

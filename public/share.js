@@ -3,7 +3,7 @@
 import * as S from './style.js';
 import { createGL, Sweep, counters, handSpeed, DAY, beatAt, pastList } from './gl.js';
 import { create2D } from './canvas2d.js';
-import { fmtInt, dateLong, hhmm, afterMidnight, findingLine, pastLine, pastShare, dayOver, endWords, ATTRIBUTION, SOLANA_CREDIT, postCredit } from './findings.js';
+import { fmtInt, dateLong, hhmm, afterMidnight, findingLine, shareFinding, pastLine, pastShare, dayOver, endWords, ATTRIBUTION, SOLANA_CREDIT, postCredit } from './findings.js';
 
 // ---------------------------------------------------------------- routes and links (pure)
 
@@ -33,7 +33,8 @@ export function dayPostText(model, today = false) {
   const st = model.stats || {};
   const n = fmtInt(Number.isFinite(st.born) ? st.born : model.n);
   if (today || inProgress(model)) return `So far, ${n} tokens were born on Solana on ${dateLong(model.day)}. ${postCredit()}`;
-  const finding = model.complete === false ? '' : findingLine(model);
+  // On a day whose lines end at the newest transaction, the finding says so (shareFinding).
+  const finding = model.complete === false ? '' : shareFinding(model);
   return `${n} tokens were born on Solana on ${dateLong(model.day)}.${finding ? ` ${finding}` : ''} ${postCredit(!!finding)}`;
 }
 

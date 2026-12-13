@@ -24,6 +24,9 @@ test('the day post carries the finding, built from stats', () => {
   assert.equal(u.searchParams.get('text'), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 18 minutes. Powered by Coingecko API · transactions read on Solana.');
   // Under ten minutes, minutes with one decimal, as under the circle.
   assert.equal(dayPostText({ ...model, stats: { born: 12345, medianMin: 1.7 } }), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 1.7 minutes. Powered by Coingecko API · transactions read on Solana.');
+  // A day whose lines end at the newest transaction (9 Dec 2026) says so.
+  const nine = { day: '2026-12-09', complete: true, n: 44039, stats: { born: 44039, medianMin: 9.2, ends: { pools: 30393, readPools: 46944 } } };
+  assert.equal(dayPostText(nine), '44,039 tokens were born on Solana on 9 December 2026. Half went quiet within 9.2 minutes, counted to their newest transaction. Powered by Coingecko API · transactions read on Solana.');
   // No median: the count alone.
   assert.equal(dayPostText({ day: '2026-12-06', n: 12, stats: { born: 12 } }), '12 tokens were born on Solana on 6 December 2026. Powered by Coingecko API.');
   // A day over but still being read keeps its count but not a median that may move.

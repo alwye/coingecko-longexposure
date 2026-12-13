@@ -18,8 +18,9 @@ export const IMAGE_KINDS = ['poster', 'og'];
 // The version of what the day images show, recorded in images.json with each image. An image recorded
 // with another version, or none, was drawn by older code and is drawn again. Raise it when the
 // drawing changes. 2: the credit "Powered by Coingecko API" (12 Dec 2026). 3: the median in minutes
-// with one decimal under ten ("1.7 minutes", not "102 seconds"; "2.0 minutes") (13 Dec 2026).
-export const IMAGE_RENDER = 3;
+// with one decimal under ten ("1.7 minutes", not "102 seconds"; "2.0 minutes") (13 Dec 2026). 4: on a
+// day whose lines end at the newest transaction, the og card's median says so (13 Dec 2026).
+export const IMAGE_RENDER = 4;
 // Image files kept in memory (a poster is about 11 MB); the newest one is always kept.
 const IMAGE_CACHE_BYTES = 64_000_000;
 const gzipAsync = promisify(zlib.gzip);

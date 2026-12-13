@@ -153,7 +153,7 @@ All the limits: [docs/METHOD.md](docs/METHOD.md#known-limits). What is left out,
 
 ## Tests
 
-`npm test` runs 308 tests with `node:test`, with no dependencies and no outbound calls. All 308 pass on Node 22.23.2 and 26.11.1 (13 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
+`npm test` runs 310 tests with `node:test`, with no dependencies and no outbound calls. All 310 pass on Node 22.23.2 and 26.11.1 (13 Dec 2026). The fixtures in `test/fixtures` are cut from real Coingecko replies, real Solana replies and the 6 Dec reads, and `_source` in each says where it came from (`names-sample.json` goes with `day-sample.json`). `test/fixtures/render-hashes.json` pins the pixels of the server's renders; the hashes are the same on both Node versions.
 
 ## More
 

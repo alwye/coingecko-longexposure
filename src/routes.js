@@ -161,7 +161,8 @@ export function dayFinding(model) {
   const lines = [model.complete ? `${fmt(s.born)} tokens were born on Solana on ${date}.` : `So far ${fmt(s.born)} tokens were born on Solana on ${date}.`];
   if (s.read && Number.isFinite(s.medianMin)) {
     // While some tokens are not read yet, of those read.
-    lines.push(`${s.read >= s.born ? 'Half' : 'Half of those read so far'} went quiet within ${medianWords(s.medianMin)}.`);
+    // A day whose lines end at the newest transaction says so (public/findings.js shareFinding).
+    lines.push(`${s.read >= s.born ? 'Half' : 'Half of those read so far'} went quiet within ${medianWords(s.medianMin)}${tradeEnds(model) ? '' : ', counted to their newest transaction'}.`);
   }
   // Before the day is finished, the count after midnight is only shown once there is one.
   if (s.read && (model.complete || s.pastMidnight > 0)) lines.push(`${fmt(s.pastMidnight)} ${tradeEnds(model) ? 'traded' : 'had a transaction'} ${afterMidnight(s)}.`);

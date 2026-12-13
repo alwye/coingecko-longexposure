@@ -201,6 +201,18 @@ export function findingLine(model) {
 }
 
 /**
+ * The finding as the share texts give it (the X post; the meta and the images say the same): the
+ * finding line, and on a day whose lines end at the newest transaction (tradeEnds false), that
+ * measure: "Half went quiet within 9.2 minutes, counted to their newest transaction." Under the
+ * circle the header above already says where the lines end.
+ */
+export function shareFinding(model) {
+  const st = (model && model.stats) || {};
+  if (!isNum(st.medianMin)) return '';
+  return `Half went quiet within ${fmtMedian(st.medianMin)}${tradeEnds(model) ? '' : `, counted to their ${TX_WORDS.last}`}.`;
+}
+
+/**
  * The line of the landing beat, while only those tokens stay lit (the counter has their number):
  * "Still lit: the tokens that traded in the hour after midnight." ("had a transaction" on a day whose
  * lines do not end at trades); '' when the day has no such token, is still in progress, or carries no

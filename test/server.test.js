@@ -8,8 +8,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { originOf, injectMeta, pageMeta, dayFinding, gapsText, afterMidnight, createServer, IDLE_MS, medianWords, tradeEnds } from '../src/routes.js';
-import { medianText } from '../src/render/index.js';
-import { fmtMedian } from '../public/findings.js';
+import { medianText, medianLine } from '../src/render/index.js';
+import { fmtMedian, shareFinding } from '../public/findings.js';
 import { fx, DAY, TINY_PNG, fixtureDataDir } from './helpers/pipeline-day.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -390,7 +390,7 @@ test('a day whose trade ends are not read yet names the newest transaction in it
   const stats = { born: 12345, read: 12345, medianMin: 12.7, pastMidnight: 1234, pastWindowMin: 60, ends: { pools: 0, readPools: 13000 } };
   const reading = { day: DAY, complete: false, asOf: '2026-12-07T00:40:00Z', stats };
   assert.equal(tradeEnds(reading), false);
-  assert.equal(dayFinding(reading), 'So far 12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 13 minutes. 1,234 had a transaction in the hour after midnight.');
+  assert.equal(dayFinding(reading), 'So far 12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 13 minutes, counted to their newest transaction. 1,234 had a transaction in the hour after midnight.');
   const token = { mint: P.grad, index: 1, sym: 'AAA', day: DAY, born: '2026-12-06T02:21:01Z', lastTx: '2026-12-06T23:59:00Z', venue: 'pump-fun', tx: 12, pastMidnight: true, pools: [] };
   const meta = pageMeta({ kind: 'token', token, tokenDay: { ...reading, capped: [0, 0] }, origin: ORIGIN, pathname: `/t/${P.grad}` });
   assert.ok(meta.html.includes('Newest transaction that day at 23:59 UTC. It had a transaction in the hour after midnight. 12 transactions read.'), meta.html);
@@ -410,7 +410,7 @@ test('a day finished without its trade ends names the newest transaction in its 
   const stats = { born: 12345, read: 12345, medianMin: 12.7, pastMidnight: 1234, pastWindowMin: 60, ends: { pools: 0, readPools: 13000 } };
   const forced = { day: DAY, complete: true, asOf: '2026-12-07T12:00:00Z', stats };
   assert.equal(tradeEnds(forced), false);
-  assert.equal(dayFinding(forced), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 13 minutes. 1,234 had a transaction in the hour after midnight.');
+  assert.equal(dayFinding(forced), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 13 minutes, counted to their newest transaction. 1,234 had a transaction in the hour after midnight.');
   const token = { mint: P.grad, index: 1, sym: 'AAA', day: DAY, born: '2026-12-06T02:21:01Z', lastTx: '2026-12-06T23:59:00Z', venue: 'pump-fun', tx: 12, pastMidnight: true, pools: [] };
   const meta = pageMeta({ kind: 'token', token, tokenDay: { ...forced, capped: [0, 0] }, origin: ORIGIN, pathname: `/t/${P.grad}` });
   assert.ok(meta.html.includes('Newest transaction that day at 23:59 UTC. It had a transaction in the hour after midnight. 12 transactions read.'), meta.html);
@@ -419,6 +419,22 @@ test('a day finished without its trade ends names the newest transaction in its 
   const ended = { ...forced, stats: { ...stats, ends: { pools: 11700, readPools: 13000 } } };
   assert.equal(tradeEnds(ended), true);
   assert.match(dayFinding(ended), /1,234 traded in the hour after midnight\.$/);
+  assert.doesNotMatch(dayFinding(ended), /counted to/);
+});
+
+test('9 Dec 2026: the meta, the og card and the X post give the median with its measure, the same words', () => {
+  // 9 Dec's stats (docs/days/2026-12-09.stats.json): 30,393 of 46,944 read pools with a trade end.
+  const nine = { day: '2026-12-09', complete: true, stats: { born: 44039, read: 44039, medianMin: 9.2, pastMidnight: 1494, pastWindowMin: 60, ends: { pools: 30393, readPools: 46944 } } };
+  const line = 'Half went quiet within 9.2 minutes, counted to their newest transaction.';
+  assert.equal(dayFinding(nine), `44,039 tokens were born on Solana on 9 December 2026. ${line} 1,494 had a transaction in the hour after midnight.`);
+  assert.equal(medianLine(nine), line);
+  assert.equal(shareFinding(nine), line);
+  const meta = pageMeta({ kind: 'day', entry: { day: nine.day, complete: true, model: { obj: nine } }, origin: ORIGIN, pathname: '/d/2026-12-09' }).html;
+  assert.ok(meta.includes(`<meta property="og:description" content="44,039 tokens were born on Solana on 9 December 2026. ${line}`), meta);
+  // A day whose lines end at trades says nothing more, on every surface.
+  const twelve = { day: '2026-12-12', complete: true, stats: { born: 51582, read: 51582, medianMin: 1.7, ends: { pools: 55496, readPools: 55507 } } };
+  for (const s of [medianLine(twelve), shareFinding(twelve)]) assert.equal(s, 'Half went quiet within 1.7 minutes.');
+  assert.match(dayFinding(twelve), / Half went quiet within 1\.7 minutes\. /);
 });
 
 test('the median reads the same in the page, the images and the meta', () => {

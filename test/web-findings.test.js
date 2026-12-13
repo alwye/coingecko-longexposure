@@ -6,7 +6,7 @@ import {
   fmtInt, fmtPct, fmtDur, fmtDurShort, fmtMedian, fmtMedianShort, hhmm, dateLong, dateShort, fmtUsd, dayOver, headlines, survivalSeries, groupRows,
   afterMidnight, cappedOf, countText, findingLine, pastLine, pastShare, gapLines, busiestLine, groupHeads,
   sortLine, birthRate, lastTradeCluster, clusterLine, tickerShare, tickerShareLine, tickerLine, volumeListed, volumeNote, volumeSoFar,
-  tradeEnds, endWords, endsNote, chartSub, afterTrade, AFTER_CHECK, AFTER_LABEL, survivalNote,
+  tradeEnds, endWords, endsNote, chartSub, afterTrade, AFTER_CHECK, AFTER_LABEL, survivalNote, shareFinding,
 } from '../public/findings.js';
 import { fixtureDay } from './helpers/pipeline-day.js';
 
@@ -197,6 +197,20 @@ test('small medians keep their tenth, in words and in the big number', () => {
   assert.deepEqual([h.value, h.text], ['2.7 min', 'Half went quiet within 2.7 minutes of their first pool.']);
   const pump = groupRows({ byGroup: { pump: { born: 10, read: 10, medianMin: 2 }, direct: { born: 5, read: 5, medianMin: 17.8 } } });
   assert.deepEqual(pump.map((r) => r.median), ['2.0 min', '18 min']);
+});
+
+test('shareFinding: the finding line, with its measure on a day whose lines end at the newest transaction', () => {
+  const trades = { stats: { medianMin: 2.7, ends: { pools: 900, readPools: 900 } } };
+  assert.equal(shareFinding(trades), findingLine(trades));
+  assert.equal(shareFinding({ stats: { medianMin: 2.7 } }), 'Half went quiet within 2.7 minutes.');
+  // 9 Dec 2026: 30,393 of 46,944 read pools with a trade end.
+  const nine = { stats: { medianMin: 9.2, ends: { pools: 30393, readPools: 46944 } } };
+  assert.equal(tradeEnds(nine), false);
+  assert.equal(shareFinding(nine), 'Half went quiet within 9.2 minutes, counted to their newest transaction.');
+  // Under the circle the line stays short: the header above says where the lines end.
+  assert.equal(findingLine(nine), 'Half went quiet within 9.2 minutes.');
+  assert.equal(shareFinding({ stats: {} }), '');
+  assert.equal(shareFinding(null), '');
 });
 
 test('a median reads the same way on every day: minutes with one decimal under ten', () => {
