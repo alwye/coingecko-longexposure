@@ -124,7 +124,8 @@ test('pages carry the title and the og and twitter meta of what they show', asyn
   const about = await request('/about');
   assert.equal(about.status, 200);
   // A day's files are megabytes, and the page says so.
-  assert.match(about.text, /Each day is two JSON files anyone can read: .*\(2 to 3 MB\).*\(3 to 4 MB\)/);
+  // 6 to 12 Dec 2026: the day file 2.1 to 2.7 MB, the names 2.8 to 3.6 MB.
+  assert.match(about.text, /Each day is two JSON files of 2 to 4 MB anyone can read: <code>\/api\/day\/YYYY-MM-DD<\/code> for the trails and the numbers, and <code>\/api\/day\/YYYY-MM-DD\/names<\/code> for tickers\./);
   assert.doesNotMatch(about.text, /small file/);
   // Replay has no live day.
   const today = await request('/today');
