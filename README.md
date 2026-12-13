@@ -31,17 +31,17 @@ From `/api/day/2026-12-06` in the replay (built 7 Dec 2026 18:46 UTC):
 
 ### Every day since
 
-Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 13 Dec 2026). That data folder is not in this repo; the replay has 6 December only.
+Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 13 Dec 2026). That data folder is not in this repo; `npm run replay` has 6 December only. The hosted site serves every day in the table: each date links to its page there.
 
 | Day | Born | Half went quiet within (to the last trade) | Traded in the hour after midnight | Pools with a trade end |
 | --- | ---: | ---: | ---: | ---: |
-| 6 Dec ¹ | 40,764 | 2.7 min | 1,559 (3.8%) | 43,810 of 43,831 |
-| 7 Dec ² | 45,165 | 2.1 min | 1,593 (3.5%) | 48,241 of 48,260 |
-| 8 Dec | 47,152 | 2.3 min | 1,655 (3.5%) | 50,243 of 50,257 |
-| 9 Dec ³ | 44,039 | 9.2 min | 1,494 (3.4%) | 30,393 of 46,944 |
-| 10 Dec ⁴ | 45,828 | 2.3 min | 1,496 (3.3%) | 49,471 of 49,476 |
-| 11 Dec | 50,664 | 2.0 min | 1,698 (3.4%) | 54,498 of 54,511 |
-| 12 Dec | 51,582 | 1.7 min | 1,656 (3.2%) | 55,496 of 55,507 |
+| [6 Dec](https://longexposure.darkarbs.com/d/2026-12-06) ¹ | 40,764 | 2.7 min | 1,559 (3.8%) | 43,810 of 43,831 |
+| [7 Dec](https://longexposure.darkarbs.com/d/2026-12-07) ² | 45,165 | 2.1 min | 1,593 (3.5%) | 48,241 of 48,260 |
+| [8 Dec](https://longexposure.darkarbs.com/d/2026-12-08) | 47,152 | 2.3 min | 1,655 (3.5%) | 50,243 of 50,257 |
+| [9 Dec](https://longexposure.darkarbs.com/d/2026-12-09) ³ | 44,039 | 9.2 min | 1,494 (3.4%) | 30,393 of 46,944 |
+| [10 Dec](https://longexposure.darkarbs.com/d/2026-12-10) ⁴ | 45,828 | 2.3 min | 1,496 (3.3%) | 49,471 of 49,476 |
+| [11 Dec](https://longexposure.darkarbs.com/d/2026-12-11) | 50,664 | 2.0 min | 1,698 (3.4%) | 54,498 of 54,511 |
+| [12 Dec](https://longexposure.darkarbs.com/d/2026-12-12) | 51,582 | 1.7 min | 1,656 (3.2%) | 55,496 of 55,507 |
 
 1. Read after the day from the prototype's records, with fewer signatures per pool (see [Known limits](#known-limits)). This is the day in `replay/`.
 2. Partly read after the fact: the server first ran at 07:28 UTC on 7 Dec, and was down from 07:50 to 11:57 and from 13:18 to 15:41 UTC.
