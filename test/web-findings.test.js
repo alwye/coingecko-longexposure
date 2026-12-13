@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  fmtInt, fmtPct, fmtDur, fmtDurShort, hhmm, dateLong, dateShort, fmtUsd, dayOver, headlines, survivalSeries, groupRows,
+  fmtInt, fmtPct, fmtDur, fmtDurShort, fmtMedian, fmtMedianShort, hhmm, dateLong, dateShort, fmtUsd, dayOver, headlines, survivalSeries, groupRows,
   afterMidnight, cappedOf, countText, findingLine, pastLine, pastShare, gapLines, busiestLine, groupHeads,
   sortLine, birthRate, lastTradeCluster, clusterLine, tickerShare, tickerShareLine, tickerLine, volumeListed, volumeNote, volumeSoFar,
   tradeEnds, endWords, endsNote, chartSub, afterTrade, AFTER_CHECK, AFTER_LABEL, survivalNote,
@@ -31,11 +31,12 @@ test('the after-midnight window, floors and the share come from the model', () =
   assert.equal(pastShare({ pastMidnight: 1234, read: 14518 }), '8.5%');
   assert.equal(pastShare({ pastMidnight: 1234 }), '');
   assert.equal(findingLine({ stats: { medianMin: 15.8 } }), 'Half went quiet within 16 minutes.');
-  // Under two minutes, in seconds (the model keeps tenths of a minute: 3 seconds at least).
-  assert.equal(findingLine({ stats: { medianMin: 0.8 } }), 'Half went quiet within 48 seconds.');
-  assert.equal(findingLine({ stats: { medianMin: 1.9 } }), 'Half went quiet within 114 seconds.');
-  assert.equal(findingLine({ stats: { medianMin: 0 } }), 'Half went quiet within 3 seconds.');
-  assert.equal(findingLine({ stats: { medianMin: 2 } }), 'Half went quiet within 2 minutes.');
+  // Under ten minutes, minutes with one decimal on every day (12 Dec 2026: 1.7; 11 Dec: 2.0), as in
+  // the README's day table. The model keeps tenths of a minute: 0.1 at least.
+  assert.equal(findingLine({ stats: { medianMin: 0.8 } }), 'Half went quiet within 0.8 minutes.');
+  assert.equal(findingLine({ stats: { medianMin: 1.7 } }), 'Half went quiet within 1.7 minutes.');
+  assert.equal(findingLine({ stats: { medianMin: 0 } }), 'Half went quiet within 0.1 minutes.');
+  assert.equal(findingLine({ stats: { medianMin: 2 } }), 'Half went quiet within 2.0 minutes.');
   assert.equal(findingLine({ stats: {} }), '');
 });
 
@@ -195,7 +196,25 @@ test('small medians keep their tenth, in words and in the big number', () => {
   const h = headlines({ day: '2026-12-06', stats: { born: 10, read: 10, medianMin: 2.7 } }).find((x) => x.id === 'median');
   assert.deepEqual([h.value, h.text], ['2.7 min', 'Half went quiet within 2.7 minutes of their first pool.']);
   const pump = groupRows({ byGroup: { pump: { born: 10, read: 10, medianMin: 2 }, direct: { born: 5, read: 5, medianMin: 17.8 } } });
-  assert.deepEqual(pump.map((r) => r.median), ['2 min', '18 min']);
+  assert.deepEqual(pump.map((r) => r.median), ['2.0 min', '18 min']);
+});
+
+test('a median reads the same way on every day: minutes with one decimal under ten', () => {
+  const words = [0, 0.04, 0.8, 1, 1.7, 1.99, 2, 2.04, 2.7, 9.2, 9.94, 9.96, 13.9, 17.8, 89.4, 90, 312, 720];
+  assert.deepEqual(words.map(fmtMedian), ['0.1 minutes', '0.1 minutes', '0.8 minutes', '1.0 minutes', '1.7 minutes', '2.0 minutes', '2.0 minutes', '2.0 minutes', '2.7 minutes', '9.2 minutes', '9.9 minutes', '10 minutes', '14 minutes', '18 minutes', '89 minutes', '1.5 hours', '5.2 hours', '12 hours']);
+  assert.deepEqual(words.map(fmtMedianShort), ['0.1 min', '0.1 min', '0.8 min', '1.0 min', '1.7 min', '2.0 min', '2.0 min', '2.0 min', '2.7 min', '9.2 min', '9.9 min', '10 min', '14 min', '18 min', '89 min', '1.5 h', '5.2 h', '12 h']);
+  for (const v of [null, undefined, NaN, -1]) assert.deepEqual([fmtMedian(v), fmtMedianShort(v)], ['', '']);
+  // The README's day table, 6 to 12 Dec 2026, from docs/days/ and replay/.
+  assert.deepEqual([2.7, 2.1, 2.3, 9.2, 2.3, 2, 1.7].map(fmtMedianShort), ['2.7 min', '2.1 min', '2.3 min', '9.2 min', '2.3 min', '2.0 min', '1.7 min']);
+  // The headline, the finding, the two medians side by side and the table all use it.
+  const day = { day: '2026-12-12', complete: true, stats: { born: 10, read: 10, medianMin: 1.7, ends: { pools: 10, readPools: 10 }, afterTrade: { tokens: 4, medianMinTx: 12.1 }, byGroup: { pump: { born: 8, read: 8, medianMin: 1.6 } } } };
+  const h = headlines(day).find((x) => x.id === 'median');
+  assert.deepEqual([h.value, h.text], ['1.7 min', 'Half went quiet within 1.7 minutes of their first pool.']);
+  assert.equal(findingLine(day), 'Half went quiet within 1.7 minutes.');
+  const a = afterTrade(day);
+  assert.deepEqual([a.tx.value, a.trade.value], ['12 min', '1.7 min']);
+  assert.equal(a.trade.text, 'Half went quiet within 1.7 minutes, counted to their last trade.');
+  assert.equal(groupRows(day.stats)[0].median, '1.6 min');
 });
 
 test('formatters', () => {
@@ -245,16 +264,16 @@ test('headlines: three findings from the stats of a finished day', () => {
   assert.equal(h[0].value, fmtInt(st.born));
   assert.match(h[0].text, /tokens were born on Solana on 6 December 2026\./);
   assert.match(h[0].text, new RegExp(`${fmtPct(st.pumpfun / st.born)} of them on pump\\.fun`));
-  assert.equal(h[1].value, fmtDurShort(st.medianMin));
+  assert.equal(h[1].value, fmtMedianShort(st.medianMin));
   assert.match(h[1].text, /^Half went quiet within /);
   assert.equal(h[2].value, fmtInt(st.pastMidnight));
   assert.match(h[2].text, new RegExp(`^traded ${afterMidnight(st)}\\. That is ${fmtPct(st.pastMidnight / st.read)} of the tokens read\\.$`));
   for (const x of h) assert.doesNotMatch(x.text, VERDICT);
   const one = headlines({ day: '2026-12-06', stats: { born: 10, read: 10, pastMidnight: 1, pastWindowMin: 60 } });
   assert.equal(one.find((x) => x.id === 'midnight').text, 'traded in the hour after midnight. That is 10% of the tokens read.');
-  // A median under two minutes: seconds in the sentence, "s" in the big number.
+  // A median under two minutes: minutes with one decimal, as on every other day.
   const fast = headlines({ day: '2026-12-06', stats: { born: 10, read: 10, medianMin: 0.8 } }).find((x) => x.id === 'median');
-  assert.deepEqual([fast.value, fast.text], ['48 s', 'Half went quiet within 48 seconds of their first pool.']);
+  assert.deepEqual([fast.value, fast.text], ['0.8 min', 'Half went quiet within 0.8 minutes of their first pool.']);
 });
 
 test('the pace of births, said only for a whole finished day with every birth read', () => {
@@ -339,13 +358,13 @@ test('groupRows: one row per group, empty cells for missing numbers', () => {
   assert.deepEqual(rows.map((r) => r.id), ['pump', 'launchpad', 'direct']);
   const pump = rows[0];
   assert.equal(pump.born, fmtInt(by.pump.born));
-  assert.equal(pump.median, fmtDurShort(by.pump.medianMin));
+  assert.equal(pump.median, fmtMedianShort(by.pump.medianMin));
   assert.equal(pump.quiet60, fmtPct(by.pump.quiet60 / by.pump.read));
   // Counts with their share: after midnight of the tokens read, moved to PumpSwap of the tokens born.
   assert.equal(pump.midnight, `${fmtInt(by.pump.pastMidnight)} · ${fmtPct(by.pump.pastMidnight / by.pump.read)}`);
   assert.equal(pump.moved, `${fmtInt(by.pump.graduated)} · ${fmtPct(by.pump.graduated / by.pump.born)}`);
   const made = groupRows({ byGroup: { pump: { born: 1000, read: 900, pastMidnight: 45, graduated: 12, medianMin: 0.8, quiet60: 450 } } })[0];
-  assert.deepEqual([made.midnight, made.moved, made.median, made.quiet60], ['45 · 5%', '12 · 1.2%', '48 s', '50%']);
+  assert.deepEqual([made.midnight, made.moved, made.median, made.quiet60], ['45 · 5%', '12 · 1.2%', '0.8 min', '50%']);
   // No whole to divide by: the count alone.
   assert.equal(groupRows({ byGroup: { pump: { born: 0, pastMidnight: 3, graduated: 0 } } })[0].midnight, '3');
   assert.equal(rows[1].moved, '', 'only pump.fun moves to PumpSwap');

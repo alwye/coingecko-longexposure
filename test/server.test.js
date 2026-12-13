@@ -9,7 +9,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { originOf, injectMeta, pageMeta, dayFinding, gapsText, afterMidnight, createServer, IDLE_MS, medianWords, tradeEnds } from '../src/routes.js';
 import { medianText } from '../src/render/index.js';
-import { fmtDur } from '../public/findings.js';
+import { fmtMedian } from '../public/findings.js';
 import { fx, DAY, TINY_PNG, fixtureDataDir } from './helpers/pipeline-day.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -337,16 +337,17 @@ test('origin and meta helpers', () => {
     dayFinding({ day: DAY, complete: false, stats: { born: 1234, read: 1000, medianMin: 17.94, pastMidnight: 0 } }),
     'So far 1,234 tokens were born on Solana on 6 December 2026. Half of those read so far went quiet within 18 minutes.',
   );
-  // Under two minutes the median is said in seconds (the model keeps tenths of a minute: 3 at least).
+  // Under ten minutes, minutes with one decimal, as on the page and in the README (0.1 at least: the
+  // model keeps tenths of a minute).
   assert.equal(
     dayFinding({ day: DAY, complete: true, stats: { born: 2, read: 2, medianMin: 0.4, pastMidnight: 0 } }),
-    '2 tokens were born on Solana on 6 December 2026. Half went quiet within 24 seconds. 0 traded after midnight.',
+    '2 tokens were born on Solana on 6 December 2026. Half went quiet within 0.4 minutes. 0 traded after midnight.',
   );
   // Under ten minutes it keeps its tenth: 6 Dec's median is 2.7 minutes, and "3 minutes" would round it up by a ninth.
   const median = (m) => dayFinding({ day: DAY, complete: true, stats: { born: 2, read: 2, medianMin: m } }).match(/within (.*?)\.(?: |$)/)[1];
   assert.deepEqual(
     [0, 0.1, 0.8, 1, 1.9, 2, 2.4, 2.7, 9.94, 17.8, 89.6, 90, 150, 1440].map(median),
-    ['3 seconds', '6 seconds', '48 seconds', '60 seconds', '114 seconds', '2 minutes', '2.4 minutes', '2.7 minutes', '9.9 minutes', '18 minutes', '90 minutes', '1.5 hours', '2.5 hours', '24 hours'],
+    ['0.1 minutes', '0.1 minutes', '0.8 minutes', '1.0 minutes', '1.9 minutes', '2.0 minutes', '2.4 minutes', '2.7 minutes', '9.9 minutes', '18 minutes', '90 minutes', '1.5 hours', '2.5 hours', '24 hours'],
   );
 });
 
@@ -422,12 +423,13 @@ test('a day finished without its trade ends names the newest transaction in its 
 
 test('the median reads the same in the page, the images and the meta', () => {
   for (const m of [0, 0.05, 0.8, 1.99, 2, 2.04, 2.7, 9.94, 9.96, 17.8, 27.1, 89.4, 89.6, 90, 150, 600, 1439.9]) {
-    const page = fmtDur(m);
+    const page = fmtMedian(m);
     assert.equal(medianText(m), page, `poster at ${m}`);
     assert.equal(medianWords(m), page, `meta at ${m}`);
   }
   assert.equal(medianWords(2.7), '2.7 minutes');
-  assert.equal(medianWords(2), '2 minutes');
+  assert.equal(medianWords(2), '2.0 minutes');
+  assert.equal(medianWords(1.7), '1.7 minutes');
   assert.equal(medianWords(120), '2 hours');
 });
 

@@ -134,12 +134,13 @@ export function originOf(req, publicUrl) {
 // Under ten, one decimal ("2.7", "2" for 2.0); whole numbers from ten up.
 const tenths = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v)));
 
-// The median in words, as the page and the images say it (public/findings.js fmtDur, render
-// medianText): seconds under two minutes (the model keeps tenths of a minute, so 3 at least), one
-// decimal under ten, "37 minutes", "2.5 hours".
+// The median in words, as the page and the images say it (public/findings.js fmtMedian, render
+// medianText): minutes with one decimal under ten ("1.7 minutes", "2.0 minutes"; 0.1 at least, as
+// the model keeps tenths of a minute), "37 minutes", "2.5 hours".
 export function medianWords(min) {
   if (!Number.isFinite(min) || min < 0) return '';
-  if (min < 2) return `${Math.max(3, Math.round(min * 60))} seconds`;
+  const m = Math.max(1, Math.round(min * 10)) / 10;
+  if (m < 10) return `${m.toFixed(1)} minutes`;
   if (min < 90) return `${tenths(min)} minutes`;
   return `${tenths(min / 60)} hours`;
 }

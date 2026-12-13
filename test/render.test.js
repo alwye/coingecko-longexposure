@@ -257,12 +257,13 @@ test('words and numbers', () => {
   assert.equal(duration(119.8), '2 h');
   assert.equal(medianText(36.8), '37 minutes');
   assert.equal(medianText(150), '2.5 hours');
-  // Under two minutes, in seconds (the model keeps tenths of a minute: 3 at least), as on the page.
-  assert.equal(medianText(0.8), '48 seconds');
-  assert.equal(medianText(1), '60 seconds');
-  assert.equal(medianText(1.9), '114 seconds');
-  assert.equal(medianText(0), '3 seconds');
-  assert.equal(medianText(2), '2 minutes');
+  // Under ten minutes, minutes with one decimal (0.1 at least: the model keeps tenths of a minute),
+  // as on the page and in the README.
+  assert.equal(medianText(0.8), '0.8 minutes');
+  assert.equal(medianText(1), '1.0 minutes');
+  assert.equal(medianText(1.7), '1.7 minutes');
+  assert.equal(medianText(0), '0.1 minutes');
+  assert.equal(medianText(2), '2.0 minutes');
   assert.equal(medianText(null), '');
   // Under ten minutes with its tenth: 6 Dec 2026's 2.7 minutes is not "3 minutes".
   assert.equal(medianText(2.7), '2.7 minutes');

@@ -22,8 +22,8 @@ test('the day post carries the finding, built from stats', () => {
   assert.equal(u.origin + u.pathname, 'https://x.com/intent/post');
   assert.equal(u.searchParams.get('url'), 'https://example.org/d/2026-12-06');
   assert.equal(u.searchParams.get('text'), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 18 minutes. Powered by Coingecko API · transactions read on Solana.');
-  // Under two minutes the median is in seconds, as under the circle.
-  assert.equal(dayPostText({ ...model, stats: { born: 12345, medianMin: 0.8 } }), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 48 seconds. Powered by Coingecko API · transactions read on Solana.');
+  // Under ten minutes, minutes with one decimal, as under the circle.
+  assert.equal(dayPostText({ ...model, stats: { born: 12345, medianMin: 1.7 } }), '12,345 tokens were born on Solana on 6 December 2026. Half went quiet within 1.7 minutes. Powered by Coingecko API · transactions read on Solana.');
   // No median: the count alone.
   assert.equal(dayPostText({ day: '2026-12-06', n: 12, stats: { born: 12 } }), '12 tokens were born on Solana on 6 December 2026. Powered by Coingecko API.');
   // A day over but still being read keeps its count but not a median that may move.

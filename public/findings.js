@@ -29,7 +29,7 @@ const tenths = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.r
 /**
  * Minutes as words for sentences: "50 seconds" under two minutes ("3 seconds" for anything
  * shorter, as in "within 3 seconds"), "2.7 minutes" under ten, "37 minutes", "6.2 hours".
- * src/render/index.js (medianText) and src/routes.js (dayFinding) say a median the same way.
+ * A median uses fmtMedian.
  */
 export function fmtDur(min) {
   if (!isNum(min)) return '';
@@ -44,6 +44,28 @@ export function fmtDurShort(min) {
   if (min < 2) { const s = secondsOf(min); return s < 3 ? '<3 s' : `${s} s`; }
   if (min < 90) return `${tenths(min)} min`;
   return `${tenths(min / 60)} h`;
+}
+
+// A median to a tenth of a minute, 0.1 at least (the model keeps tenths: 0 means under 3 seconds).
+const medianTenths = (min) => Math.max(1, Math.round(min * 10)) / 10;
+
+/**
+ * A median in words, the same way on every day and in the README's day table: minutes with one
+ * decimal under ten ("1.7 minutes", "2.0 minutes", "9.2 minutes"), whole minutes from ten ("15
+ * minutes"), hours from 90 minutes ("5.2 hours"). src/render/index.js (medianText) and
+ * src/routes.js (medianWords) say it the same way.
+ */
+export function fmtMedian(min) {
+  if (!isNum(min) || min < 0) return '';
+  const m = medianTenths(min);
+  return m < 10 ? `${m.toFixed(1)} minutes` : fmtDur(min);
+}
+
+/** A median, short: "1.7 min", "2.0 min", "15 min", "5.2 h". */
+export function fmtMedianShort(min) {
+  if (!isNum(min) || min < 0) return '';
+  const m = medianTenths(min);
+  return m < 10 ? `${m.toFixed(1)} min` : fmtDurShort(min);
 }
 
 /** Minute of the day -> "HH:MM" (1440 -> "24:00"). */
@@ -171,11 +193,11 @@ export function dayOver(model) {
 
 /**
  * The finding under the circle when the hand lands, as on the poster: "Half went quiet within 18
- * minutes.", in seconds under two minutes: "Half went quiet within 50 seconds."
+ * minutes.", "Half went quiet within 1.7 minutes." (fmtMedian).
  */
 export function findingLine(model) {
   const st = (model && model.stats) || {};
-  return isNum(st.medianMin) ? `Half went quiet within ${fmtDur(st.medianMin)}.` : '';
+  return isNum(st.medianMin) ? `Half went quiet within ${fmtMedian(st.medianMin)}.` : '';
 }
 
 /**
@@ -286,7 +308,7 @@ export function headlines(model) {
     out.push({ id: 'born', value: fmtInt(born), text });
   }
   if (isNum(st.medianMin)) {
-    out.push({ id: 'median', value: fmtDurShort(st.medianMin), text: `Half went quiet within ${fmtDur(st.medianMin)} of their first pool${partial ? ', among the tokens read so far' : ''}.` });
+    out.push({ id: 'median', value: fmtMedianShort(st.medianMin), text: `Half went quiet within ${fmtMedian(st.medianMin)} of their first pool${partial ? ', among the tokens read so far' : ''}.` });
   }
   // Before midnight nobody has traded after it yet: leave the number out rather than show a zero.
   if (isNum(st.pastMidnight) && over) {
@@ -313,7 +335,7 @@ export function afterTrade(model) {
   const st = (model && model.stats) || {};
   const a = st.afterTrade;
   if (!a || !isNum(a.medianMinTx) || !isNum(st.medianMin) || !tradeEnds(model)) return null;
-  const tx = fmtDurShort(a.medianMinTx), trade = fmtDurShort(st.medianMin);
+  const tx = fmtMedianShort(a.medianMinTx), trade = fmtMedianShort(st.medianMin);
   if (!(a.medianMinTx > st.medianMin) || tx === trade) return null;
   const partial = model.complete === false;
   const lines = [];
@@ -328,8 +350,8 @@ export function afterTrade(model) {
     lines.push(`${afterMidnight(st).replace(/^./, (ch) => ch.toUpperCase())}, ${fmtInt(a.pastTx)} ${a.pastTx === 1 ? 'token' : 'tokens'} had a transaction and ${fmtInt(st.pastMidnight)} traded.`);
   }
   return {
-    tx: { value: tx, text: `Half went quiet within ${fmtDur(a.medianMinTx)}, counted to their last transaction of any kind.` },
-    trade: { value: trade, text: `Half went quiet within ${fmtDur(st.medianMin)}, counted to their last trade.` },
+    tx: { value: tx, text: `Half went quiet within ${fmtMedian(a.medianMinTx)}, counted to their last transaction of any kind.` },
+    trade: { value: trade, text: `Half went quiet within ${fmtMedian(st.medianMin)}, counted to their last trade.` },
     text: lines.join(' '),
     note: partial ? 'The day is not finished yet: these numbers can still change.' : '',
   };
@@ -387,7 +409,7 @@ export function groupRows(stats) {
       id,
       label: GROUP_LABEL[id],
       born: fmtInt(g.born),
-      median: isNum(g.medianMin) ? fmtDurShort(g.medianMin) : '',
+      median: isNum(g.medianMin) ? fmtMedianShort(g.medianMin) : '',
       quiet60: isNum(g.quiet60) && isNum(g.read) && g.read > 0 ? fmtPct(g.quiet60 / g.read) : '',
       quiet60Title: isNum(g.quiet60) && isNum(g.read) ? `${fmtInt(g.quiet60)} of ${fmtInt(g.read)} read` : '',
       midnight: countShare(g.pastMidnight, g.read),

@@ -61,13 +61,14 @@ export function duration(min) {
 const tenths = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, '') : String(Math.round(v)));
 
 /**
- * The median in words, as the page says it (public/findings.js fmtDur): "50 seconds" under two
- * minutes (3 at least: the model keeps tenths of a minute), "2.7 minutes" under ten, "37 minutes",
- * "2.5 hours", "12 hours".
+ * The median in words, as the page says it (public/findings.js fmtMedian): minutes with one
+ * decimal under ten ("1.7 minutes", "2.0 minutes"; 0.1 at least: the model keeps tenths of a
+ * minute), "37 minutes", "2.5 hours", "12 hours".
  */
 export function medianText(min) {
   if (!Number.isFinite(min) || min < 0) return '';
-  if (min < 2) return `${Math.max(3, Math.round(min * 60))} seconds`;
+  const m = Math.max(1, Math.round(min * 10)) / 10;
+  if (m < 10) return `${m.toFixed(1)} minutes`;
   if (min < 90) return `${tenths(min)} minutes`;
   return `${tenths(min / 60)} hours`;
 }
