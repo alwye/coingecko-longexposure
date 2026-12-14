@@ -218,8 +218,8 @@ test('a median reads the same way on every day: minutes with one decimal under t
   assert.deepEqual(words.map(fmtMedian), ['0.1 minutes', '0.1 minutes', '0.8 minutes', '1.0 minutes', '1.7 minutes', '2.0 minutes', '2.0 minutes', '2.0 minutes', '2.7 minutes', '9.2 minutes', '9.9 minutes', '10 minutes', '14 minutes', '18 minutes', '89 minutes', '1.5 hours', '5.2 hours', '12 hours']);
   assert.deepEqual(words.map(fmtMedianShort), ['0.1 min', '0.1 min', '0.8 min', '1.0 min', '1.7 min', '2.0 min', '2.0 min', '2.0 min', '2.7 min', '9.2 min', '9.9 min', '10 min', '14 min', '18 min', '89 min', '1.5 h', '5.2 h', '12 h']);
   for (const v of [null, undefined, NaN, -1]) assert.deepEqual([fmtMedian(v), fmtMedianShort(v)], ['', '']);
-  // The README's day table, 6 to 12 Dec 2026, from docs/days/ and replay/.
-  assert.deepEqual([2.7, 2.1, 2.3, 9.2, 2.3, 2, 1.7].map(fmtMedianShort), ['2.7 min', '2.1 min', '2.3 min', '9.2 min', '2.3 min', '2.0 min', '1.7 min']);
+  // The README's day table, 6 to 13 Dec 2026, from docs/days/ and replay/.
+  assert.deepEqual([2.7, 2.1, 2.3, 9.2, 2.3, 2, 1.7, 2].map(fmtMedianShort), ['2.7 min', '2.1 min', '2.3 min', '9.2 min', '2.3 min', '2.0 min', '1.7 min', '2.0 min']);
   // The headline, the finding, the two medians side by side and the table all use it.
   const day = { day: '2026-12-12', complete: true, stats: { born: 10, read: 10, medianMin: 1.7, ends: { pools: 10, readPools: 10 }, afterTrade: { tokens: 4, medianMinTx: 12.1 }, byGroup: { pump: { born: 8, read: 8, medianMin: 1.6 } } } };
   const h = headlines(day).find((x) => x.id === 'median');

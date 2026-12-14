@@ -31,7 +31,7 @@ From `/api/day/2026-12-06` in the replay (built 7 Dec 2026 18:46 UTC):
 
 ### Every day since
 
-Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 13 Dec 2026). That data folder is not in this repo; `npm run replay` has 6 December only. The hosted site serves every day in the table: each date links to its page there. The `stats` of each day from 7 December on are in [docs/days/](docs/days/), the source of this table and of the volume figures below; 6 December's are in `replay/`.
+Each finished day the server has recorded on the author's Mac, from that day's `day.json` (read 14 Dec 2026). That data folder is not in this repo; `npm run replay` has 6 December only. The hosted site serves every day in the table: each date links to its page there. The `stats` of each day from 7 December on are in [docs/days/](docs/days/), the source of this table and of the volume figures below; 6 December's are in `replay/`.
 
 | Day | Born | Half went quiet within (to the last trade) | Traded in the hour after midnight | Pools with a trade end |
 | --- | ---: | ---: | ---: | ---: |
@@ -42,13 +42,15 @@ Each finished day the server has recorded on the author's Mac, from that day's `
 | [10 Dec](https://longexposure.darkarbs.com/d/2026-12-10) ⁴ | 45,828 | 2.3 min | 1,496 (3.3%) | 49,471 of 49,476 |
 | [11 Dec](https://longexposure.darkarbs.com/d/2026-12-11) | 50,664 | 2.0 min | 1,698 (3.4%) | 54,498 of 54,511 |
 | [12 Dec](https://longexposure.darkarbs.com/d/2026-12-12) | 51,582 | 1.7 min | 1,656 (3.2%) | 55,496 of 55,507 |
+| [13 Dec](https://longexposure.darkarbs.com/d/2026-12-13) ⁵ | 48,183 | 2.0 min | 1,582 (3.3%) | 51,323 of 51,329 |
 
 1. Read after the day from the prototype's records, with fewer signatures per pool (see [Known limits](docs/METHOD.md#known-limits)). This is the day in `replay/`.
 2. Partly read after the fact: the server first ran at 07:28 UTC on 7 Dec, and was down from 07:50 to 11:57 and from 13:18 to 15:41 UTC.
 3. A bug held the trade ends back (fixed in 53de88c). They were read late on 10 Dec, when publicnode no longer had the day's first hours, so about 18,500 pools (16,551 with no trade end and 1,955 whose trade end did not settle it) end at their newest transaction. The median is longer, and the hour-after-midnight count is partly from reads.
 4. Most pump.fun curves had a transaction between 23:30 and 24:00 UTC that day. The columns count to the last trade, and the trade ends show no such rise (see [Known limits](docs/METHOD.md#known-limits)).
+5. Its trade ends were finished after the fact. When the server finished the day, at 12:00 UTC on 14 Dec, 5,488 pools had none yet: after the pump.fun curves, the other pools were read at about 10 a minute, against about 120 the day before. `scripts/trade-ends.mjs` read the missing trade ends from 12:04 to 14:50 UTC, and the day was built again (see [Known limits](docs/METHOD.md#known-limits)).
 
-8, 10, 11 and 12 December were recorded through by this server, 10 December with two restarts of under 5 minutes and 12 December with one of under 10 seconds. Volume in each pool's first 24 hours, from Coingecko `pools/multi`, added up to $1.82B on 7 Dec, $1.95B on 8 Dec, $1.76B on 9 Dec and $1.80B on 10 Dec, read for every pool of those days.
+8, 10, 11, 12 and 13 December were recorded through by this server, 10 December with two restarts of under 5 minutes and 12 December with one of under 10 seconds. Volume in each pool's first 24 hours, from Coingecko `pools/multi`, added up to $1.82B on 7 Dec, $1.95B on 8 Dec, $1.76B on 9 Dec, $1.80B on 10 Dec, $1.75B on 11 Dec and $1.45B on 12 Dec, read for every pool of those days but one on 11 Dec.
 
 [Powered by Coingecko API](https://www.coingecko.com/en/api/) · transactions read on Solana
 

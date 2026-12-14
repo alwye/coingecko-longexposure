@@ -299,68 +299,68 @@
   ],
   "volume": {
     "pools": 55521,
-    "firstDay": 34213,
-    "usd": 1088408295,
+    "firstDay": 55521,
+    "usd": 1449558860,
     "byVenue": {
       "pump-fun": {
-        "usd": 103398091,
-        "tokens": 27850
+        "usd": 157093817,
+        "tokens": 46119
       },
       "stonkfun": {
-        "usd": 704702,
-        "tokens": 159
+        "usd": 911601,
+        "tokens": 239
       },
       "pumpswap": {
-        "usd": 704020568,
-        "tokens": 1156
+        "usd": 883839101,
+        "tokens": 1644
       },
       "raydium-launchlab": {
-        "usd": 877021,
-        "tokens": 360
+        "usd": 1462461,
+        "tokens": 584
       },
       "bags-fm": {
-        "usd": 233645,
-        "tokens": 99
+        "usd": 376821,
+        "tokens": 162
       },
       "meteora-dbc": {
-        "usd": 188113847,
-        "tokens": 1170
+        "usd": 274222656,
+        "tokens": 1746
       },
       "orca": {
-        "usd": 155578,
-        "tokens": 68
+        "usd": 156123,
+        "tokens": 71
       },
       "moonshot": {
-        "usd": 155,
-        "tokens": 8
+        "usd": 10768,
+        "tokens": 15
       },
       "moonit": {
         "usd": 1,
-        "tokens": 40
+        "tokens": 43
       },
       "raydium": {
-        "usd": 4089525,
-        "tokens": 102
+        "usd": 4130482,
+        "tokens": 179
       },
       "meteora-dlmm-pro": {
         "usd": 140899,
         "tokens": 1
       },
       "meteora-damm-v2": {
-        "usd": 77055081,
-        "tokens": 484
+        "usd": 117589563,
+        "tokens": 735
       },
       "letsbonk-fun": {
-        "usd": 3313,
-        "tokens": 8
+        "usd": 6970,
+        "tokens": 13
       },
       "raydium-clmm": {
-        "usd": 9611923,
-        "tokens": 18
+        "usd": 9613286,
+        "tokens": 22
       },
       "meteora": {
-        "usd": 3946,
-        "tokens": 5
+        "usd": 4313,
+        "tokens": 9
       }
     }
   },

@@ -1,0 +1,364 @@
+{
+  "born": 48183,
+  "read": 48183,
+  "pumpfun": 42562,
+  "graduated": 684,
+  "pastMidnight": 1582,
+  "pastWindowMin": 60,
+  "quiet10": 33184,
+  "quiet60": 39474,
+  "medianMin": 2,
+  "capped": 3062,
+  "ends": {
+    "pools": 51323,
+    "readPools": 51329
+  },
+  "afterTrade": {
+    "tokens": 27800,
+    "medianMinTx": 12.9,
+    "pastTx": 2028,
+    "byGroup": {
+      "pump": {
+        "tokens": 26127,
+        "medianMinTx": 12.9,
+        "pastTx": 1749
+      },
+      "launchpad": {
+        "tokens": 448,
+        "medianMinTx": 13.3,
+        "pastTx": 150
+      },
+      "direct": {
+        "tokens": 1225,
+        "medianMinTx": 12.2,
+        "pastTx": 129
+      }
+    }
+  },
+  "byGroup": {
+    "pump": {
+      "born": 42562,
+      "read": 42562,
+      "medianMin": 1.6,
+      "quiet60": 35467,
+      "pastMidnight": 1329,
+      "graduated": 684
+    },
+    "launchpad": {
+      "born": 2719,
+      "read": 2719,
+      "medianMin": 9.7,
+      "quiet60": 1866,
+      "pastMidnight": 141
+    },
+    "direct": {
+      "born": 2902,
+      "read": 2902,
+      "medianMin": 9.6,
+      "quiet60": 2141,
+      "pastMidnight": 112
+    }
+  },
+  "survival": {
+    "t": [
+      1,
+      5,
+      15,
+      30,
+      60,
+      120,
+      240,
+      480
+    ],
+    "all": {
+      "observed": [
+        48149,
+        47991,
+        47528,
+        46972,
+        45508,
+        42738,
+        37364,
+        27697
+      ],
+      "trading": [
+        30049,
+        18810,
+        12635,
+        10289,
+        8264,
+        6207,
+        4833,
+        2306
+      ],
+      "share": [
+        0.6241,
+        0.3919,
+        0.2658,
+        0.219,
+        0.1816,
+        0.1452,
+        0.1293,
+        0.0833
+      ]
+    },
+    "pump": {
+      "observed": [
+        42530,
+        42384,
+        41962,
+        41461,
+        40118,
+        37632,
+        32810,
+        24467
+      ],
+      "trading": [
+        25198,
+        15237,
+        10178,
+        8262,
+        6701,
+        4953,
+        3734,
+        1823
+      ],
+      "share": [
+        0.5925,
+        0.3595,
+        0.2426,
+        0.1993,
+        0.167,
+        0.1316,
+        0.1138,
+        0.0745
+      ]
+    },
+    "launchpad": {
+      "observed": [
+        2717,
+        2710,
+        2683,
+        2652,
+        2596,
+        2443,
+        2179,
+        1526
+      ],
+      "trading": [
+        2271,
+        1643,
+        1214,
+        984,
+        823,
+        677,
+        589,
+        442
+      ],
+      "share": [
+        0.8358,
+        0.6063,
+        0.4525,
+        0.371,
+        0.317,
+        0.2771,
+        0.2703,
+        0.2896
+      ]
+    },
+    "direct": {
+      "observed": [
+        2902,
+        2897,
+        2883,
+        2859,
+        2794,
+        2663,
+        2375,
+        1704
+      ],
+      "trading": [
+        2580,
+        1930,
+        1243,
+        1043,
+        740,
+        577,
+        510,
+        41
+      ],
+      "share": [
+        0.889,
+        0.6662,
+        0.4311,
+        0.3648,
+        0.2649,
+        0.2167,
+        0.2147,
+        0.0241
+      ]
+    }
+  },
+  "busiest": [
+    {
+      "index": 8875,
+      "sym": "ZK256",
+      "tx": 47096,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 18618,
+      "sym": "BRUME",
+      "tx": 42099,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 19398,
+      "sym": "QOGE",
+      "tx": 36044,
+      "end": 14208,
+      "past": 0,
+      "capped": 1
+    },
+    {
+      "index": 5049,
+      "sym": "Fatcoin",
+      "tx": 31968,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 21303,
+      "sym": "FUCKOFF",
+      "tx": 29583,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 22435,
+      "sym": "XPAY",
+      "tx": 26169,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 22888,
+      "sym": "TENEO",
+      "tx": 26011,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 7364,
+      "sym": "QOGE",
+      "tx": 25432,
+      "end": 13438,
+      "past": 0,
+      "capped": 1
+    },
+    {
+      "index": 13701,
+      "sym": "TYPEPIC",
+      "tx": 23554,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 17382,
+      "sym": "PRINTER",
+      "tx": 21184,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 11743,
+      "sym": "RDJ",
+      "tx": 20344,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    },
+    {
+      "index": 1233,
+      "sym": "crack",
+      "tx": 20160,
+      "end": 14400,
+      "past": 1,
+      "capped": 1
+    }
+  ],
+  "volume": {
+    "pools": 51376,
+    "firstDay": 27338,
+    "usd": 917082516,
+    "byVenue": {
+      "pump-fun": {
+        "usd": 76230821,
+        "tokens": 22468
+      },
+      "pumpswap": {
+        "usd": 527847800,
+        "tokens": 996
+      },
+      "meteora-damm-v2": {
+        "usd": 98395142,
+        "tokens": 425
+      },
+      "raydium-launchlab": {
+        "usd": 672124,
+        "tokens": 219
+      },
+      "bags-fm": {
+        "usd": 130288,
+        "tokens": 64
+      },
+      "moonit": {
+        "usd": 7,
+        "tokens": 5
+      },
+      "meteora-dbc": {
+        "usd": 188325012,
+        "tokens": 1036
+      },
+      "moonshot": {
+        "usd": 850,
+        "tokens": 14
+      },
+      "raydium": {
+        "usd": 33879,
+        "tokens": 36
+      },
+      "stonkfun": {
+        "usd": 256555,
+        "tokens": 55
+      },
+      "orca": {
+        "usd": 57199,
+        "tokens": 38
+      },
+      "letsbonk-fun": {
+        "usd": 567,
+        "tokens": 1
+      },
+      "raydium-clmm": {
+        "usd": 25132272,
+        "tokens": 17
+      }
+    }
+  },
+  "leftOut": {
+    "listed": 16,
+    "migration": 28,
+    "older": 40
+  }
+}
